@@ -1,3 +1,4 @@
+import { VirtualRows } from "@/components/shared/VirtualRows"
 import { useState, useEffect, useMemo, useCallback } from "react"
 import { format, getISOWeek } from "date-fns"
 import { motion } from "framer-motion"
@@ -290,14 +291,8 @@ export function TimerView() {
         .sort(
           (a, b) =>
             new Date(a.startTime).getTime() - new Date(b.startTime).getTime()
-        )
-        .map((entry) => ({
-          id: entry.id,
-          range: `${formatLocaleDate(new Date(entry.startTime), "HH:mm", locale)}-${formatLocaleDate(new Date(entry.endTime), "HH:mm", locale)}`,
-          typeLabel: t(`entryType.${entry.type}`),
-          minutes: entry.duration,
-        })),
-    [locale, t, todayEntries]
+        ),
+    [todayEntries]
   )
 
   return (
@@ -360,24 +355,25 @@ export function TimerView() {
             )}
           </div>
           {dayEntryRows.length > 0 && (
-            <div className="max-h-24 overflow-y-auto border-t border-border pt-2 pr-1">
-              <div className="flex flex-col gap-1">
-                {dayEntryRows.map((row) => (
-                  <div
-                    key={row.id}
-                    className="flex items-center justify-between text-xs"
-                  >
-                    <span className="truncate text-muted-foreground">
-                      {row.range} · {row.typeLabel}
-                    </span>
-                    <DurationDisplay
-                      minutes={row.minutes}
-                      className="shrink-0 text-foreground/90"
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
+            <VirtualRows
+              rows={dayEntryRows}
+              estimatedHeight={20}
+              className="max-h-24 border-t border-border pt-2 pr-1"
+            >
+              {(row) => (
+                <div className="flex items-center justify-between pb-1 text-xs">
+                  <span className="truncate text-muted-foreground">
+                    {formatLocaleDate(new Date(row.startTime), "HH:mm", locale)}
+                    –{formatLocaleDate(new Date(row.endTime), "HH:mm", locale)}{" "}
+                    · {t(`entryType.${row.type}`)}
+                  </span>
+                  <DurationDisplay
+                    minutes={row.duration}
+                    className="shrink-0 text-foreground/90"
+                  />
+                </div>
+              )}
+            </VirtualRows>
           )}
         </CardContent>
       </Card>

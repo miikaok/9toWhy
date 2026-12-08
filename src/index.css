@@ -49,7 +49,7 @@
 }
 
 :root {
-  --background: oklch(0.98 0.008 185);
+  --background: #f3faf9;
   --foreground: oklch(0.23 0.025 200);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.145 0 0);
@@ -84,7 +84,7 @@
 }
 
 .dark {
-  --background: oklch(0.16 0.018 204);
+  --background: #041011;
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.23 0.02 201);
   --card-foreground: oklch(0.985 0 0);
@@ -125,12 +125,12 @@
     -webkit-touch-callout: none;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply text-foreground;
     min-height: 100svh;
     overscroll-behavior: none;
   }
   html {
-    @apply font-sans;
+    @apply bg-background font-sans;
   }
   #root {
     min-height: 100svh;

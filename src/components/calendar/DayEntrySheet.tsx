@@ -60,6 +60,10 @@ export function DayEntrySheet({ date, onClose }: DayEntrySheetProps) {
         : "",
     [date, locale]
   )
+  const visibleEntries = useMemo(
+    () => entries.filter((e) => e.type !== "import"),
+    [entries]
+  )
   const worked = getDailyWorkedMinutes(entries)
   const workedNonFlex = getDailyWorkedMinutes(
     entries.filter((e) => e.type !== "flex")
@@ -283,11 +287,8 @@ export function DayEntrySheet({ date, onClose }: DayEntrySheetProps) {
         </div>
 
         {/* Entry list — scrolls */}
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-2">
-          <DayDetail
-            entries={entries.filter((e) => e.type !== "import")}
-            onSaveEdit={handleSaveEdit}
-          />
+        <div className="min-h-0 flex-1 px-4 py-2">
+          <DayDetail entries={visibleEntries} onSaveEdit={handleSaveEdit} />
         </div>
 
         {/* Summary strip — fixed above footer */}

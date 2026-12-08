@@ -21,6 +21,7 @@ export interface Settings {
   roundToMinutes: number
   hapticMode: "off" | "subtle" | "full"
   locale: AppLocale
+  showWeekNumbers: boolean
   autoFillFlexOnStop: boolean
 }
 
@@ -42,6 +43,7 @@ export const DEFAULT_SETTINGS: Settings = {
   roundToMinutes: 15,
   hapticMode: "full",
   locale: "en",
+  showWeekNumbers: false,
   autoFillFlexOnStop: false,
 }
 

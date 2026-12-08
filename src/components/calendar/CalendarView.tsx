@@ -1,10 +1,13 @@
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import {
+  addDays,
   format,
   startOfMonth,
   endOfMonth,
   eachDayOfInterval,
   getDay,
+  getISOWeek,
+  eachWeekOfInterval,
   addMonths,
   subMonths,
   isSameMonth,
@@ -20,8 +23,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { useEntriesForMonth, useSettings } from "@/db/hooks"
-import { getDaySummary, getRemainingDayMinutes } from "@/lib/flex"
+import { useEntriesInRange, useSettings } from "@/db/hooks"
+import { groupEntriesByDate, getRemainingDayMinutes } from "@/lib/flex"
 import { cn } from "@/lib/utils"
 import { DayEntrySheet } from "./DayEntrySheet"
 import { hapticTap } from "@/lib/haptics"
@@ -52,6 +55,7 @@ const LEGEND_ENTRIES: Array<{ colors: string[]; key: string }> = [
   { colors: [COLOR_WORK], key: "legendFullWork" },
   { colors: [COLOR_WORK, COLOR_FLEX], key: "legendWorkAndFlex" },
   { colors: [COLOR_FLEX], key: "legendFullFlex" },
+  { colors: [COLOR_FLEX], key: "legendTimeOff" },
   { colors: [COLOR_MISSING], key: "legendIncomplete" },
   { colors: [COLOR_FLEX, COLOR_MISSING], key: "legendFlexIncomplete" },
   {
@@ -66,13 +70,13 @@ export function CalendarView() {
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
   const [legendOpen, setLegendOpen] = useState(false)
 
-  const year = currentMonth.getFullYear()
-  const month = currentMonth.getMonth() + 1
-  const entries = useEntriesForMonth(year, month)
   const settings = useSettings()
-
   const monthStart = startOfMonth(currentMonth)
   const monthEnd = endOfMonth(currentMonth)
+  const entries = useEntriesInRange(
+    format(addDays(monthStart, -1), "yyyy-MM-dd"),
+    format(addDays(monthEnd, 1), "yyyy-MM-dd")
+  )
   const days = eachDayOfInterval({ start: monthStart, end: monthEnd })
   const weekdays = getLocalizedWeekdays(locale)
   const weekStartsOn = getDateFnsLocale(locale).options?.weekStartsOn ?? 1
@@ -80,24 +84,27 @@ export function CalendarView() {
   const startDayOfWeek = getDay(monthStart)
   const emptyDays = (startDayOfWeek - weekStartsOn + 7) % 7
 
-  function getDayColors(dateStr: string): string[] {
-    const summary = getDaySummary(dateStr, entries, settings)
-    if (!summary.hasEntries) return []
+  const markers = useMemo(() => {
+    const byDate = new Map<string, string[]>()
+    for (const [date, dayEntries] of groupEntriesByDate(entries)) {
+      const work = dayEntries.some(
+        (e) => e.type === "manual" || e.type === "timer"
+      )
+      const flex = dayEntries.some((e) => e.type === "flex")
+      if (!work && !flex) continue
+      const complete = getRemainingDayMinutes(dayEntries, settings) === 0
+      const colors = []
+      if (work && (complete || flex)) colors.push(COLOR_WORK)
+      if (flex) colors.push(COLOR_FLEX)
+      if (!complete) colors.push(COLOR_MISSING)
+      byDate.set(date, colors)
+    }
+    return byDate
+  }, [entries, settings])
 
-    const hasWork = summary.entries.some(
-      (e) => e.type !== "flex" && e.type !== "import"
-    )
-    const hasFlex = summary.hasFlexEntry
-    const isComplete = getRemainingDayMinutes(summary.entries, settings) === 0
-
-    if (hasWork && !hasFlex && isComplete) return [COLOR_WORK]
-    if (hasWork && hasFlex && isComplete) return [COLOR_WORK, COLOR_FLEX]
-    if (!hasWork && hasFlex && isComplete) return [COLOR_FLEX]
-    if (hasWork && !hasFlex && !isComplete) return [COLOR_MISSING]
-    if (!hasWork && hasFlex && !isComplete) return [COLOR_FLEX, COLOR_MISSING]
-    if (hasWork && hasFlex && !isComplete)
-      return [COLOR_WORK, COLOR_FLEX, COLOR_MISSING]
-    return []
+  function fullFlexDay(day: Date) {
+    const colors = markers.get(format(day, "yyyy-MM-dd"))
+    return colors?.length === 1 && colors[0] === COLOR_FLEX
   }
 
   const bind = useDrag(
@@ -149,7 +156,40 @@ export function CalendarView() {
         </div>
 
         <div className="min-h-0 overflow-y-auto p-0.5">
-          <div className="grid grid-cols-7 gap-1">
+          <div
+            className={cn(
+              "relative grid gap-1",
+              settings.showWeekNumbers
+                ? "grid-cols-[2rem_repeat(7,minmax(0,1fr))]"
+                : "grid-cols-7"
+            )}
+          >
+            {settings.showWeekNumbers && (
+              <>
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 right-0 col-start-1 col-end-2 w-px bg-border/60"
+                />
+                <span className="py-1 pr-1 text-center text-xs font-medium text-muted-foreground">
+                  {t("calendar.weekShort")}
+                </span>
+                {eachWeekOfInterval(
+                  { start: monthStart, end: monthEnd },
+                  { weekStartsOn }
+                ).map((week, index) => (
+                  <span
+                    key={week.getTime()}
+                    style={{ gridRow: index + 2, gridColumn: 1 }}
+                    className="self-start py-2 pr-1 text-center text-sm leading-5 text-muted-foreground tabular-nums"
+                  >
+                    <span aria-hidden="true">{getISOWeek(week)}</span>
+                    <span className="sr-only">
+                      {t("timer.weekNumber", { week: getISOWeek(week) })}
+                    </span>
+                  </span>
+                ))}
+              </>
+            )}
             {weekdays.map((day) => (
               <div
                 key={day}
@@ -165,12 +205,16 @@ export function CalendarView() {
 
             {days.map((day) => {
               const dateStr = format(day, "yyyy-MM-dd")
-              const colors = getDayColors(dateStr)
+              const colors = markers.get(dateStr) ?? []
+              const fullFlex = fullFlexDay(day)
+              const joinsPrevious = fullFlex && fullFlexDay(addDays(day, -1))
+              const joinsNext = fullFlex && fullFlexDay(addDays(day, 1))
               const today = isToday(day)
 
               return (
                 <motion.button
                   key={dateStr}
+                  aria-label={formatLocaleDate(day, "PPPP", locale)}
                   whileTap={{ scale: 0.95 }}
                   onClick={() => setSelectedDate(dateStr)}
                   className={cn(
@@ -189,10 +233,25 @@ export function CalendarView() {
                   >
                     {formatLocaleDate(day, "d", locale)}
                   </span>
-                  <div
-                    className="size-2 rounded-full"
-                    style={getDotStyle(colors)}
-                  />
+                  <span
+                    className="relative flex h-2 w-full justify-center"
+                    aria-hidden="true"
+                  >
+                    {(joinsPrevious || joinsNext) && (
+                      <span
+                        className={cn(
+                          "absolute top-1/2 h-0.5 -translate-y-1/2 opacity-65",
+                          joinsPrevious ? "-left-0.5" : "left-1/2",
+                          joinsNext ? "-right-0.5" : "right-1/2"
+                        )}
+                        style={{ backgroundColor: COLOR_FLEX }}
+                      />
+                    )}
+                    <span
+                      className="relative size-2 rounded-full"
+                      style={getDotStyle(colors)}
+                    />
+                  </span>
                 </motion.button>
               )
             })}
@@ -216,10 +275,22 @@ export function CalendarView() {
             <div className="flex flex-col gap-4 pt-1">
               {LEGEND_ENTRIES.map(({ colors, key }) => (
                 <div key={key} className="flex items-center gap-4">
-                  <div
-                    className="size-7 shrink-0 rounded-full"
-                    style={getDotStyle(colors)}
-                  />
+                  {key === "legendTimeOff" ? (
+                    <span
+                      aria-hidden="true"
+                      className="relative flex h-2 w-7 shrink-0 items-center justify-between"
+                      style={{ color: COLOR_FLEX }}
+                    >
+                      <span className="absolute inset-x-0 h-0.5 bg-current opacity-65" />
+                      <span className="size-2 rounded-full bg-current" />
+                      <span className="size-2 rounded-full bg-current" />
+                    </span>
+                  ) : (
+                    <span
+                      className="size-7 shrink-0 rounded-full"
+                      style={getDotStyle(colors)}
+                    />
+                  )}
                   <span className="text-sm text-muted-foreground">
                     {t(`calendar.${key}`)}
                   </span>

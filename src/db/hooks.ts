@@ -1,10 +1,14 @@
+import { useMemo } from "react"
 import { useLiveQuery } from "dexie-react-hooks"
 import { db, DEFAULT_SETTINGS, DEFAULT_TIMER_STATE } from "./index"
 import type { Settings, TimerState, WorkEntry } from "./index"
 
 export function useSettings(): Settings {
   const settings = useLiveQuery(() => db.settings.get("default"))
-  return settings ? { ...DEFAULT_SETTINGS, ...settings } : DEFAULT_SETTINGS
+  return useMemo(
+    () => (settings ? { ...DEFAULT_SETTINGS, ...settings } : DEFAULT_SETTINGS),
+    [settings]
+  )
 }
 
 export function useTimerState(): TimerState {

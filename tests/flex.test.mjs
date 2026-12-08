@@ -102,6 +102,14 @@ test("imports change only the bank, not worked time or daily flex", () => {
   assert.equal(calculateFlexBeforeDate(imported, settings, "2026-09-08"), 900)
 })
 
+test("a negative opening balance carries forward without marking its day as worked", () => {
+  const opening = entry("2026-09-07", "import", -450)
+  const overtime = entry("2026-09-08", "manual", 510)
+  assert.equal(getDaySummary(opening.date, [opening], settings).hasEntries, false)
+  assert.equal(calculateFlexBeforeDate([opening, overtime], settings, overtime.date), -450)
+  assert.equal(calculateTotalFlex([opening, overtime], settings), -420)
+})
+
 test("an uncovered short workday does not drain the bank", () => {
   const shortDay = [entry("2026-09-08", "manual", 420)]
   assert.equal(getDailyFlex(shortDay, settings), -60)

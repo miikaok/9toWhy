@@ -73,6 +73,7 @@
     "autoFillFlex": "Täytä automaattisesti liukumalla",
     "autoFilledFlexNote": "Täytetty automaattisesti liukumalla",
     "legendLink": "Mitä pisteet tarkoittavat?",
+    "weekShort": "Vko",
     "legendTitle": "Kalenterimerkinnät",
     "legendFullWork": "Täysi päivä suoritettu työajalla",
     "legendWorkAndFlex": "Täysi päivä suoritettu liukuma-ajalla",
@@ -83,7 +84,8 @@
     "deleteEntry": "Poista merkintä",
     "deleteConfirmTitle": "Poistetaanko merkintä?",
     "deleteConfirmBody": "Tämä poistaa merkinnän pysyvästi.",
-    "delete": "Poista"
+    "delete": "Poista",
+    "legendTimeOff": "Sininen viiva yhdistää peräkkäiset päivät, jotka on katettu kokonaan liukuma-ajalla."
   },
   "entryType": {
     "timer": "ajastin",
@@ -116,12 +118,14 @@
     "graphsTitle": "Työanalytiikka",
     "graphsDescription": "Pitkän aikavälin trendit kirjatuista merkinnöistä.",
     "hoursPerMonth": "Tunnit kuukaudessa",
-    "rolling12Months": "Liukuva viimeiset 12 kuukautta",
     "hoursByDayAverage": "Tunnit viikonpäivittäin (keskiarvo)",
-    "allTime": "Koko ajalta",
     "flexEvolution": "Liukuman kehitys",
-    "currentYearToDate": "Kuluva vuosi tähän päivään",
-    "noEntriesForMonth": "Ei merkintöjä tässä kuussa"
+    "noEntriesForMonth": "Ei merkintöjä tässä kuussa",
+    "exportAll": "Kaikki kirjatut tunnit",
+    "entryType": "Kirjauksen tyyppi",
+    "durationMinutes": "Kesto (minuuttia)",
+    "note": "Muistiinpano",
+    "period": "Ajanjakso"
   },
   "bank": {
     "title": "Liukumapankki",
@@ -135,13 +139,16 @@
     "importedFlex": "Tuotu saldo",
     "importFlex": "Tuo",
     "importFlexTitle": "Tuo liukuma-aika",
-    "importFlexDescription": "Lisää aiemmassa järjestelmässä kertynyt liukuma-aika saldoosi.",
+    "importFlexDescription": "Tuo positiivinen tai negatiivinen liukumasaldo toisesta järjestelmästä.",
     "importedNote": "Tuotu edellisestä järjestelmästä",
     "importSave": "Tuo",
     "importError": "Syötä kesto, joka on suurempi kuin nolla",
     "deleteImport": "Poista tuotu saldo",
     "deleteImportTitle": "Poistetaanko tuotu saldo?",
-    "deleteImportBody": "Tämä poistaa tuodun liukumasaldon pankistasi."
+    "deleteImportBody": "Tämä poistaa tuodun liukumasaldon pankistasi.",
+    "add": "Lisää",
+    "subtract": "Vähennä",
+    "balanceAfter": "Saldo tuonnin jälkeen"
   },
   "settings": {
     "title": "Päiväasetukset",
@@ -160,6 +167,7 @@
     "autoFillFlexOnStop": "Täytä liukumalla pysäytyksessä",
     "autoFillFlexOnStopDescription": "Käytä liukuma-aikaa automaattisesti päivän täyttämiseen ajastimen pysäytyksessä",
     "effectiveTarget": "Päivän kokonaistyöaika: {value}",
+    "showWeekNumbers": "Näytä viikkonumerot",
     "autoSaveDescription": "Muutokset tallentuvat automaattisesti.",
     "saving": "Tallennetaan…",
     "saveError": "Muutoksia ei voitu tallentaa. Yritä uudelleen muokkaamalla asetusta.",

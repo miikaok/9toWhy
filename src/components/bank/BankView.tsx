@@ -1,6 +1,6 @@
-import { useCallback, useMemo, useRef, useState } from "react"
+import { useMemo, useState } from "react"
 import { motion } from "framer-motion"
-import { useVirtualizer } from "@tanstack/react-virtual"
+import { VirtualRows } from "@/components/shared/VirtualRows"
 import {
   Plus,
   TrendingUp,
@@ -55,6 +55,7 @@ export function BankView() {
   const [importOpen, setImportOpen] = useState(false)
   const [importHours, setImportHours] = useState("")
   const [importMinutes, setImportMinutes] = useState("")
+  const [direction, setDirection] = useState<"add" | "subtract">("add")
   const [importError, setImportError] = useState(false)
   const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null)
 
@@ -107,33 +108,30 @@ export function BankView() {
     () => transactions.reduce((sum, tx) => sum + tx.minutes, 0),
     [transactions]
   )
-  const transactionScrollRef = useRef<HTMLDivElement>(null)
-  const getTransactionKey = useCallback(
-    (index: number) => transactions[index].id,
-    [transactions]
-  )
-  const transactionVirtualizer = useVirtualizer({
-    count: transactions.length,
-    getScrollElement: () => transactionScrollRef.current,
-    estimateSize: () => 60,
-    getItemKey: getTransactionKey,
-    overscan: 6,
-  })
   const fullDaysOff = getFullDaysOff(totalAvailableFlex, settings)
 
   const isPositive = totalAvailableFlex >= 0
 
+  const unsignedMinutes = Number(importHours) * 60 + Number(importMinutes)
+  const validDuration =
+    [importHours, importMinutes].every((value) => /^\d*$/.test(value)) &&
+    Number.isSafeInteger(unsignedMinutes) &&
+    unsignedMinutes > 0
+  const adjustment = validDuration
+    ? direction === "add"
+      ? unsignedMinutes
+      : -unsignedMinutes
+    : 0
+
   const clearImportForm = () => {
+    setDirection("add")
     setImportHours("")
     setImportMinutes("")
     setImportError(false)
   }
 
   const handleImportSave = async () => {
-    const h = Math.max(parseInt(importHours) || 0, 0)
-    const m = Math.max(parseInt(importMinutes) || 0, 0)
-    const total = h * 60 + m
-    if (total <= 0) {
+    if (!validDuration) {
       setImportError(true)
       hapticError()
       return
@@ -145,7 +143,7 @@ export function BankView() {
       date: today,
       startTime: now.toISOString(),
       endTime: now.toISOString(),
-      duration: total,
+      duration: adjustment,
       type: "import",
       note: t("bank.importedNote"),
     })
@@ -229,69 +227,54 @@ export function BankView() {
               {t("bank.noTransactions")}
             </p>
           ) : (
-            <div
-              ref={transactionScrollRef}
-              className="h-full overflow-y-auto pr-2"
+            <VirtualRows
+              rows={transactions}
+              estimatedHeight={60}
+              className="h-full pr-2"
             >
-              <div
-                className="relative w-full"
-                style={{ height: transactionVirtualizer.getTotalSize() }}
-              >
-                {transactionVirtualizer.getVirtualItems().map((virtualRow) => {
-                  const tx = transactions[virtualRow.index]
-                  return (
-                    <div
-                      key={virtualRow.key}
-                      data-index={virtualRow.index}
-                      ref={transactionVirtualizer.measureElement}
-                      className={cn(
-                        "absolute top-0 left-0 w-full py-2.5",
-                        virtualRow.index < transactions.length - 1 &&
-                          "border-b border-border/40"
-                      )}
-                      style={{ transform: `translateY(${virtualRow.start}px)` }}
-                    >
-                      <div className="flex items-center gap-3">
-                        <TxIcon kind={tx.kind} />
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm leading-tight font-medium">
-                            {txLabel(tx.kind)}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {formatLocaleDate(
-                              new Date(tx.timestamp),
-                              "PP",
-                              locale
-                            )}
-                          </p>
-                        </div>
-                        <DurationDisplay
-                          minutes={tx.minutes}
-                          className={cn(
-                            "text-sm font-semibold tabular-nums",
-                            tx.minutes >= 0
-                              ? "text-emerald-600 dark:text-emerald-400"
-                              : "text-destructive"
-                          )}
-                        />
-                        {tx.kind === "imported" && tx.entryId !== undefined && (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label={t("bank.deleteImport")}
-                            className="size-8 shrink-0 text-muted-foreground/60 hover:text-destructive"
-                            onPointerDown={hapticTap}
-                            onClick={() => setPendingDeleteId(tx.entryId!)}
-                          >
-                            <Trash2 className="size-3.5" />
-                          </Button>
-                        )}
-                      </div>
+              {(tx, index) => (
+                <div
+                  className={cn(
+                    "py-2.5",
+                    index < transactions.length - 1 &&
+                      "border-b border-border/40"
+                  )}
+                >
+                  <div className="flex items-center gap-3">
+                    <TxIcon kind={tx.kind} />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm leading-tight font-medium">
+                        {txLabel(tx.kind)}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {formatLocaleDate(new Date(tx.timestamp), "PP", locale)}
+                      </p>
                     </div>
-                  )
-                })}
-              </div>
-            </div>
+                    <DurationDisplay
+                      minutes={tx.minutes}
+                      className={cn(
+                        "text-sm font-semibold tabular-nums",
+                        tx.minutes >= 0
+                          ? "text-emerald-600 dark:text-emerald-400"
+                          : "text-destructive"
+                      )}
+                    />
+                    {tx.kind === "imported" && tx.entryId !== undefined && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={t("bank.deleteImport")}
+                        className="size-8 shrink-0 text-muted-foreground/60 hover:text-destructive"
+                        onPointerDown={hapticTap}
+                        onClick={() => setPendingDeleteId(tx.entryId!)}
+                      >
+                        <Trash2 className="size-3.5" />
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </VirtualRows>
           )}
         </CardContent>
       </Card>
@@ -324,9 +307,28 @@ export function BankView() {
           </DialogHeader>
 
           <div className="flex flex-col gap-3">
+            <fieldset className="flex gap-2">
+              <legend className="sr-only">{t("bank.importFlexTitle")}</legend>
+              {(["add", "subtract"] as const).map((mode) => (
+                <label
+                  key={mode}
+                  className="flex min-h-11 flex-1 items-center gap-2 rounded-lg border px-3 text-sm has-checked:border-primary"
+                >
+                  <input
+                    type="radio"
+                    name="import-direction"
+                    className="accent-primary"
+                    checked={direction === mode}
+                    onChange={() => setDirection(mode)}
+                  />
+                  {t(`bank.${mode}`)}
+                </label>
+              ))}
+            </fieldset>
             <div className="flex items-center gap-2">
               <Input
                 type="number"
+                aria-label={t("forgot.hoursPlaceholder")}
                 placeholder={t("forgot.hoursPlaceholder")}
                 value={importHours}
                 min={0}
@@ -341,6 +343,7 @@ export function BankView() {
               </span>
               <Input
                 type="number"
+                aria-label={t("forgot.minutesPlaceholder")}
                 placeholder={t("forgot.minutesPlaceholder")}
                 value={importMinutes}
                 min={0}
@@ -359,6 +362,15 @@ export function BankView() {
                 {t("bank.importError")}
               </p>
             )}
+            <output
+              aria-live="polite"
+              className="flex items-center justify-between gap-2 rounded-lg bg-muted/60 px-3 py-2 text-sm"
+            >
+              {t("bank.balanceAfter")}
+              <strong className="tabular-nums">
+                {formatDurationShort(totalAvailableFlex + adjustment, locale)}
+              </strong>
+            </output>
           </div>
 
           <DialogFooter>

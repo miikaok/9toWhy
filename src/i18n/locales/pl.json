@@ -73,6 +73,7 @@
     "autoFillFlex": "Automatycznie uzupelnij flexem",
     "autoFilledFlexNote": "Automatycznie uzupelniono flex",
     "legendLink": "Co oznaczaja kropki?",
+    "weekShort": "Tydz.",
     "legendTitle": "Znaczniki kalendarza",
     "legendFullWork": "Pelny dzien przepracowany czasem pracy",
     "legendWorkAndFlex": "Pelny dzien uzupelniony czasem flex",
@@ -83,7 +84,8 @@
     "deleteEntry": "Usun wpis",
     "deleteConfirmTitle": "Usunac wpis?",
     "deleteConfirmBody": "Ta operacja trwale usunie ten wpis.",
-    "delete": "Usun"
+    "delete": "Usun",
+    "legendTimeOff": "Niebieska linia łączy kolejne dni pokryte w całości czasem flex."
   },
   "entryType": {
     "timer": "timer",
@@ -116,12 +118,14 @@
     "graphsTitle": "Analityka pracy",
     "graphsDescription": "Trendy dlugoterminowe na podstawie zapisanych wpisow.",
     "hoursPerMonth": "Godziny na miesiac",
-    "rolling12Months": "Ruchome ostatnie 12 miesiecy",
     "hoursByDayAverage": "Srednia godzin wg dnia tygodnia",
-    "allTime": "Caly okres",
     "flexEvolution": "Rozwoj flexu",
-    "currentYearToDate": "Biezacy rok do dzis",
-    "noEntriesForMonth": "Brak wpisow w tym miesiacu"
+    "noEntriesForMonth": "Brak wpisow w tym miesiacu",
+    "exportAll": "Wszystkie zarejestrowane godziny",
+    "entryType": "Typ wpisu",
+    "durationMinutes": "Czas (minuty)",
+    "note": "Notatka",
+    "period": "Zakres czasu"
   },
   "bank": {
     "title": "Bank flex",
@@ -135,13 +139,16 @@
     "importedFlex": "Importowane saldo",
     "importFlex": "Importuj",
     "importFlexTitle": "Importuj czas flex",
-    "importFlexDescription": "Dodaj czas flex zgromadzony w poprzednim systemie do swojego salda.",
+    "importFlexDescription": "Przenieś dodatnie lub ujemne saldo czasu flex z innego systemu.",
     "importedNote": "Zaimportowano z poprzedniego systemu",
     "importSave": "Importuj",
     "importError": "Podaj czas dluzszy niz zero",
     "deleteImport": "Usun importowane saldo",
     "deleteImportTitle": "Usunac importowane saldo?",
-    "deleteImportBody": "Ta operacja usunie importowane saldo flex z twojego banku."
+    "deleteImportBody": "Ta operacja usunie importowane saldo flex z twojego banku.",
+    "add": "Dodaj",
+    "subtract": "Odejmij",
+    "balanceAfter": "Saldo po imporcie"
   },
   "settings": {
     "title": "Ustawienia dzienne",
@@ -160,6 +167,7 @@
     "autoFillFlexOnStop": "Automatycznie uzupelnij flex przy zatrzymaniu",
     "autoFillFlexOnStopDescription": "Automatycznie uzyj czasu flex do uzupelnienia dnia przy zatrzymaniu timera",
     "effectiveTarget": "Efektywny cel dzienny: {value}",
+    "showWeekNumbers": "Pokaż numery tygodni",
     "autoSaveDescription": "Zmiany zapisują się automatycznie.",
     "saving": "Zapisywanie…",
     "saveError": "Nie udało się zapisać zmian. Zmień ustawienie, aby spróbować ponownie.",

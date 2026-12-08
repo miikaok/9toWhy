@@ -1,3 +1,12 @@
+# 1.7.0
+
+- Turn on Show week numbers in Settings to see ISO week numbers beside each calendar row. A thin blue line joins consecutive days covered entirely by flex time.
+- Import a positive or negative flex balance in the Bank. The preview shows your new balance before you confirm.
+- In Report, choose Export to Excel to download the selected month or every recorded entry in one workbook, including notes and signed flex imports.
+- Switch between 3, 6 and 12 months in Charts. The flex balance includes time carried over from before the selected period.
+- The timer, calendar day view and bank render a small set of rows as you scroll through long histories.
+- The bottom menu and the area below it now share one background color in light and dark mode.
+
 # 1.6.0
 
 - Set your daily work target independently of your usual start and end times. For a 7½-hour day, enter `07:30`. Changing the target also recalculates past calendar dots, reports and flex balances.

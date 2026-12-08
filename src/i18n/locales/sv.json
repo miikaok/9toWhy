@@ -73,6 +73,7 @@
     "autoFillFlex": "Fyll automatiskt med flex",
     "autoFilledFlexNote": "Autofylld flextid",
     "legendLink": "Vad betyder prickarna?",
+    "weekShort": "V.",
     "legendTitle": "Kalendermarkeringar",
     "legendFullWork": "Hel dag genomförd med arbetstid",
     "legendWorkAndFlex": "Hel dag genomförd med flextid",
@@ -83,7 +84,8 @@
     "deleteEntry": "Ta bort post",
     "deleteConfirmTitle": "Ta bort post?",
     "deleteConfirmBody": "Detta tar bort posten permanent.",
-    "delete": "Ta bort"
+    "delete": "Ta bort",
+    "legendTimeOff": "Ett blått streck förbinder dagar i följd som täcks helt av flextid."
   },
   "entryType": {
     "timer": "timer",
@@ -116,12 +118,14 @@
     "graphsTitle": "Arbetsanalys",
     "graphsDescription": "Langsiktiga trender baserade pa dina registreringar.",
     "hoursPerMonth": "Timmar per manad",
-    "rolling12Months": "Rullande senaste 12 manader",
     "hoursByDayAverage": "Timmar per veckodag (snitt)",
-    "allTime": "Hela tiden",
     "flexEvolution": "Flexutveckling",
-    "currentYearToDate": "Innevarande ar till idag",
-    "noEntriesForMonth": "Inga poster denna manad"
+    "noEntriesForMonth": "Inga poster denna manad",
+    "exportAll": "Alla registrerade timmar",
+    "entryType": "Typ av registrering",
+    "durationMinutes": "Längd (minuter)",
+    "note": "Anteckning",
+    "period": "Tidsperiod"
   },
   "bank": {
     "title": "Flexbank",
@@ -135,13 +139,16 @@
     "importedFlex": "Importerat saldo",
     "importFlex": "Importera",
     "importFlexTitle": "Importera flextid",
-    "importFlexDescription": "Lägg till flextid från ett tidigare system till ditt saldo.",
+    "importFlexDescription": "För över ett positivt eller negativt flexsaldo från ett annat system.",
     "importedNote": "Importerad från tidigare system",
     "importSave": "Importera",
     "importError": "Ange en varaktighet som är större än noll",
     "deleteImport": "Ta bort importerat saldo",
     "deleteImportTitle": "Ta bort importerat saldo?",
-    "deleteImportBody": "Detta tar bort det importerade flexsaldot från din bank."
+    "deleteImportBody": "Detta tar bort det importerade flexsaldot från din bank.",
+    "add": "Lägg till",
+    "subtract": "Dra av",
+    "balanceAfter": "Saldo efter import"
   },
   "settings": {
     "title": "Dagliga inställningar",
@@ -160,6 +167,7 @@
     "autoFillFlexOnStop": "Autofyll flex vid stopp",
     "autoFillFlexOnStopDescription": "Använd automatiskt flextid för att slutföra dagen när timern stoppas",
     "effectiveTarget": "Effektivt dagsmål: {value}",
+    "showWeekNumbers": "Visa veckonummer",
     "autoSaveDescription": "Ändringar sparas automatiskt.",
     "saving": "Sparar…",
     "saveError": "Det gick inte att spara ändringarna. Ändra en inställning för att försöka igen.",

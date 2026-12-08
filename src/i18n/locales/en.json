@@ -73,6 +73,7 @@
     "autoFillFlex": "Auto-fill with Flex",
     "autoFilledFlexNote": "Auto-filled flex time",
     "legendLink": "What do the dots mean?",
+    "weekShort": "Wk",
     "legendTitle": "Calendar markers",
     "legendFullWork": "Full day completed with work time",
     "legendWorkAndFlex": "Full day completed using flex time",
@@ -83,7 +84,8 @@
     "deleteEntry": "Delete entry",
     "deleteConfirmTitle": "Delete entry?",
     "deleteConfirmBody": "This will permanently remove this entry.",
-    "delete": "Delete"
+    "delete": "Delete",
+    "legendTimeOff": "Consecutive days covered entirely by flex are joined by a blue bar."
   },
   "entryType": {
     "timer": "timer",
@@ -116,12 +118,14 @@
     "graphsTitle": "Work analytics",
     "graphsDescription": "Long-term trends based on your recorded entries.",
     "hoursPerMonth": "Hours per month",
-    "rolling12Months": "Rolling last 12 months",
     "hoursByDayAverage": "Hours by day avg.",
-    "allTime": "All-time",
     "flexEvolution": "Flex evolution",
-    "currentYearToDate": "Current year to date",
-    "noEntriesForMonth": "No entries this month"
+    "noEntriesForMonth": "No entries this month",
+    "exportAll": "All recorded hours",
+    "entryType": "Entry type",
+    "durationMinutes": "Duration (minutes)",
+    "note": "Note",
+    "period": "Timeframe"
   },
   "bank": {
     "title": "Flex Bank",
@@ -135,13 +139,16 @@
     "importedFlex": "Imported balance",
     "importFlex": "Import",
     "importFlexTitle": "Import flex time",
-    "importFlexDescription": "Add flex time accumulated on a previous system to your balance.",
+    "importFlexDescription": "Bring a positive or negative flex balance over from another system.",
     "importedNote": "Imported from previous system",
     "importSave": "Import",
     "importError": "Enter a duration greater than zero",
     "deleteImport": "Delete imported balance",
     "deleteImportTitle": "Delete imported balance?",
-    "deleteImportBody": "This will remove the imported flex balance from your bank."
+    "deleteImportBody": "This will remove the imported flex balance from your bank.",
+    "add": "Add",
+    "subtract": "Subtract",
+    "balanceAfter": "Balance after import"
   },
   "settings": {
     "title": "Daily setup",
@@ -160,6 +167,7 @@
     "autoFillFlexOnStop": "Auto-fill flex on stop",
     "autoFillFlexOnStopDescription": "Automatically use flex time to complete the day when stopping the timer",
     "effectiveTarget": "Effective daily target: {value}",
+    "showWeekNumbers": "Show week numbers",
     "autoSaveDescription": "Changes save automatically.",
     "saving": "Saving…",
     "saveError": "Could not save changes. Edit a setting to retry.",

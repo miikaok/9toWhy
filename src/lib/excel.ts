@@ -1,7 +1,7 @@
 import * as XLSX from "xlsx"
 import { format } from "date-fns"
 import { getDailyFlexUsed, type DaySummary } from "@/lib/flex"
-import type { Settings } from "@/db"
+import type { Settings, WorkEntry } from "@/db"
 import type { AppLocale } from "@/i18n/types"
 import { getDateFnsLocale } from "@/lib/date-locale"
 
@@ -243,4 +243,26 @@ export function exportMonthReport(
   wb.Workbook = { WBProps: { date1904: true } }
   XLSX.utils.book_append_sheet(wb, ws, tr.sheetName)
   XLSX.writeFile(wb, fileName)
+}
+
+export function exportAllHours(
+  entries: WorkEntry[],
+  headers: string[],
+  sheetName: string,
+  types: Record<WorkEntry["type"], string>
+) {
+  const rows = entries.map((entry) => [
+    entry.date,
+    entry.startTime,
+    entry.endTime,
+    types[entry.type],
+    entry.duration,
+    entry.note,
+  ])
+  const sheet = XLSX.utils.aoa_to_sheet([headers, ...rows])
+  sheet["!cols"] = [12, 27, 27, 16, 20, 45].map((wch) => ({ wch }))
+  sheet["!autofilter"] = { ref: sheet["!ref"]! }
+  const workbook = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(workbook, sheet, sheetName)
+  XLSX.writeFile(workbook, "work-hours-all.xlsx")
 }

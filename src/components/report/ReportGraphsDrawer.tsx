@@ -3,12 +3,10 @@ import {
   addDays,
   eachDayOfInterval,
   eachMonthOfInterval,
-  endOfMonth,
   format,
   getDay,
   startOfMonth,
   startOfWeek,
-  startOfYear,
   subMonths,
 } from "date-fns"
 import {
@@ -27,20 +25,14 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/drawer"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart"
-import { useAllEntries, useEntriesInRange, useSettings } from "@/db/hooks"
+import { useAllEntries, useSettings } from "@/db/hooks"
 import {
   getDailyWorkedMinutes,
   netDayFlexBalance,
@@ -64,6 +56,7 @@ export function ReportGraphsDrawer({
   const allEntries = useAllEntries()
   const gradientColors = useTimeGradientColors()
   const todayDate = useMemo(() => new Date(), [])
+  const [months, setMonths] = useState<3 | 6 | 12>(12)
   const [interactionsEnabled, setInteractionsEnabled] = useState(!open)
 
   const [prevOpen, setPrevOpen] = useState(open)
@@ -78,47 +71,52 @@ export function ReportGraphsDrawer({
     return () => clearTimeout(timer)
   }, [open])
 
-  const rollingStart = format(
-    startOfMonth(subMonths(todayDate, 11)),
-    "yyyy-MM-dd"
+  const periodStart = useMemo(
+    () => startOfMonth(subMonths(todayDate, months - 1)),
+    [todayDate, months]
   )
-  const rollingEnd = format(endOfMonth(todayDate), "yyyy-MM-dd")
-  const yearStart = format(startOfYear(todayDate), "yyyy-MM-dd")
+  const firstDate = format(periodStart, "yyyy-MM-dd")
   const today = format(todayDate, "yyyy-MM-dd")
-
-  const rollingEntries = useEntriesInRange(rollingStart, rollingEnd)
-  const yearEntries = useEntriesInRange(yearStart, today)
+  const byDate = useMemo(() => groupEntriesByDate(allEntries), [allEntries])
+  const periodDays = useMemo(
+    () =>
+      new Map(
+        [...byDate].filter(([date]) => date >= firstDate && date <= today)
+      ),
+    [byDate, firstDate, today]
+  )
 
   const monthChartData = useMemo(() => {
     const monthStarts = eachMonthOfInterval({
-      start: startOfMonth(subMonths(todayDate, 11)),
+      start: periodStart,
       end: startOfMonth(todayDate),
     })
 
-    return monthStarts.map((monthDate) => {
-      const monthStart = format(startOfMonth(monthDate), "yyyy-MM-dd")
-      const monthEnd = format(endOfMonth(monthDate), "yyyy-MM-dd")
-      const monthEntries = rollingEntries.filter(
-        (entry) => entry.date >= monthStart && entry.date <= monthEnd
+    const totals = new Map<string, number>()
+    for (const [date, entries] of periodDays) {
+      const month = date.slice(0, 7)
+      totals.set(
+        month,
+        (totals.get(month) ?? 0) + getDailyWorkedMinutes(entries)
       )
-      const trackedMinutes = getDailyWorkedMinutes(monthEntries)
-
+    }
+    return monthStarts.map((monthDate) => {
+      const trackedMinutes = totals.get(format(monthDate, "yyyy-MM")) ?? 0
       return {
         month: formatLocaleDate(monthDate, "LLL", locale),
         hours: Number((trackedMinutes / 60).toFixed(1)),
       }
     })
-  }, [locale, rollingEntries, todayDate])
+  }, [locale, periodDays, periodStart, todayDate])
 
   const weekdayChartData = useMemo(() => {
     const dateLocale = getDateFnsLocale(locale)
-    const byDate = groupEntriesByDate(allEntries)
     const weekdayTotals = Array.from({ length: 7 }, () => ({
       totalMinutes: 0,
       count: 0,
     }))
 
-    for (const [date, dayEntries] of byDate) {
+    for (const [date, dayEntries] of periodDays) {
       const workedMinutes = getDailyWorkedMinutes(dayEntries)
       if (workedMinutes <= 0) continue
       const dayIndex = getDay(new Date(`${date}T00:00:00`))
@@ -139,12 +137,16 @@ export function ReportGraphsDrawer({
         avgHours: Number((averageMinutes / 60).toFixed(1)),
       }
     })
-  }, [allEntries, locale])
+  }, [periodDays, locale])
 
   const flexLineData = useMemo(() => {
-    const byDate = groupEntriesByDate(yearEntries)
+    let openingBalance = 0
+    for (const [date, entries] of byDate) {
+      if (date < firstDate)
+        openingBalance += netDayFlexBalance(entries, settings)
+    }
     const range = eachDayOfInterval({
-      start: startOfYear(todayDate),
+      start: periodStart,
       end: todayDate,
     })
     const points: Array<{ date: string; flexHours: number }> = []
@@ -157,9 +159,9 @@ export function ReportGraphsDrawer({
         flexHours: Number((nextFlex / 60).toFixed(2)),
       })
       return nextFlex
-    }, 0)
+    }, openingBalance)
     return points
-  }, [settings, todayDate, yearEntries])
+  }, [byDate, firstDate, periodStart, settings, todayDate])
 
   const monthChartConfig = {
     hours: {
@@ -188,6 +190,27 @@ export function ReportGraphsDrawer({
         <DrawerHeader className="shrink-0 text-left">
           <DrawerTitle>{t("report.graphsTitle")}</DrawerTitle>
           <DrawerDescription>{t("report.graphsDescription")}</DrawerDescription>
+          <div
+            className="mt-1 flex gap-1 rounded-xl bg-muted p-1"
+            role="group"
+            aria-label={t("report.period")}
+          >
+            {([3, 6, 12] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={months === value}
+                className="min-h-10 flex-1 rounded-lg text-sm font-medium text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm"
+                onClick={() => setMonths(value)}
+              >
+                {new Intl.NumberFormat(locale, {
+                  style: "unit",
+                  unit: "month",
+                  unitDisplay: "long",
+                }).format(value)}
+              </button>
+            ))}
+          </div>
         </DrawerHeader>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(env(safe-area-inset-bottom)+12px)]">
@@ -199,7 +222,6 @@ export function ReportGraphsDrawer({
             <Card className="bg-card/65 backdrop-blur-sm">
               <CardHeader>
                 <CardTitle>{t("report.hoursPerMonth")}</CardTitle>
-                <CardDescription>{t("report.rolling12Months")}</CardDescription>
               </CardHeader>
               <CardContent>
                 <ChartContainer
@@ -232,7 +254,6 @@ export function ReportGraphsDrawer({
             <Card className="bg-card/65 backdrop-blur-sm">
               <CardHeader>
                 <CardTitle>{t("report.hoursByDayAverage")}</CardTitle>
-                <CardDescription>{t("report.allTime")}</CardDescription>
               </CardHeader>
               <CardContent>
                 <ChartContainer
@@ -269,9 +290,6 @@ export function ReportGraphsDrawer({
             <Card className="bg-card/65 backdrop-blur-sm">
               <CardHeader>
                 <CardTitle>{t("report.flexEvolution")}</CardTitle>
-                <CardDescription>
-                  {t("report.currentYearToDate")}
-                </CardDescription>
               </CardHeader>
               <CardContent>
                 <ChartContainer

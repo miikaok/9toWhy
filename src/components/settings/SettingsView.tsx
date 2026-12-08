@@ -158,6 +158,9 @@ function SettingsSetupForm({ settings }: { settings: Settings }) {
     settings.hapticMode
   )
   const [locale, setLocale] = useSettingDraft<AppLocale>(settings.locale)
+  const [showWeekNumbers, setShowWeekNumbers] = useSettingDraft(
+    settings.showWeekNumbers
+  )
   const [autoFillFlexOnStop, setAutoFillFlexOnStop] = useSettingDraft(
     settings.autoFillFlexOnStop
   )
@@ -356,6 +359,21 @@ function SettingsSetupForm({ settings }: { settings: Settings }) {
             </SelectGroup>
           </SelectContent>
         </Select>
+      </div>
+
+      <div className="flex items-center justify-between gap-3 rounded-lg border border-border/50 p-3">
+        <label htmlFor="week-numbers" className="flex-1 text-sm font-medium">
+          {t("settings.showWeekNumbers")}
+        </label>
+        <Switch
+          id="week-numbers"
+          checked={showWeekNumbers}
+          onCheckedChange={(value) => {
+            setShowWeekNumbers(value)
+            autosave.schedule({ showWeekNumbers: value })
+          }}
+          onPointerDown={hapticTap}
+        />
       </div>
 
       <div className="flex items-center justify-between gap-3 rounded-lg border border-border/50 p-3">

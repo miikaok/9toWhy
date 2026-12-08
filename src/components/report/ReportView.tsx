@@ -91,17 +91,19 @@ export function ReportView() {
         <Button
           variant="ghost"
           size="icon"
+          className="size-11"
           onPointerDown={hapticTap}
           onClick={() => setCurrentMonth(subMonths(currentMonth, 1))}
         >
           <ChevronLeft />
         </Button>
-        <h2 className="text-lg font-semibold">
+        <h2 className="text-lg font-semibold tracking-tight">
           {formatLocaleDate(currentMonth, "LLLL yyyy", locale)}
         </h2>
         <Button
           variant="ghost"
           size="icon"
+          className="size-11"
           onPointerDown={hapticTap}
           onClick={() => setCurrentMonth(addMonths(currentMonth, 1))}
         >
@@ -120,9 +122,9 @@ export function ReportView() {
       <div className="min-h-0 flex-1">
         <DailyBreakdown days={days} settings={settings} />
       </div>
-      <div className="flex shrink-0 flex-col gap-2 pt-1">
+      <div className="flex shrink-0 flex-col gap-2">
         <Button
-          className="w-full"
+          className="min-h-11 w-full"
           variant="secondary"
           onPointerDown={hapticTap}
           onClick={() => setGraphsOpen(true)}
@@ -130,7 +132,7 @@ export function ReportView() {
           {t("report.showGraphs")}
         </Button>
         <Button
-          className="w-full"
+          className="min-h-11 w-full"
           variant="outline"
           onPointerDown={hapticTap}
           onClick={() => {

@@ -1,3 +1,11 @@
+# 1.6.0
+
+- Set your daily work target independently of your usual start and end times. For a 7½-hour day, enter `07:30`. Changing the target also recalculates past calendar dots, reports and flex balances.
+- Complete-day actions and flex auto-fill now cover the exact minutes remaining, even when your target falls between rounding intervals.
+- Settings now saves valid edits automatically. Open **App data** in Settings to back up, restore or reset your data.
+- Clock pickers and entry times use 24-hour time across the app, including on phones set to AM/PM.
+- The mobile layout has clearer navigation, more room around controls and better contrast over the time-of-day gradient.
+
 # 1.5.2
 
 - Full days off now cost the configured workday minus one lunch break; an 8-hour day with a 30-minute break costs 7h 30m of flex

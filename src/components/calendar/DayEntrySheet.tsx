@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/drawer"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { ClockInput } from "@/components/ui/clock-input"
 import { DayDetail, type EditResult } from "./DayDetail"
 import {
   useAllEntries,
@@ -25,7 +26,6 @@ import {
 } from "@/lib/flex"
 import {
   dateTimeToIso,
-  floorDuration,
   formatDuration,
   hasOverlap,
   roundDuration,
@@ -72,7 +72,7 @@ export function DayEntrySheet({ date, onClose }: DayEntrySheetProps) {
   const availableFlex = date
     ? calculateFlexBeforeDate(allEntries, settings, date) + importedThisDay
     : 0
-  const spendableDuration = floorDuration(remaining, settings.roundToMinutes)
+  const spendableDuration = remaining
   const canUseFlex = spendableDuration > 0
   const canAutoFill = entries.length > 0 && remaining > 0
 
@@ -141,7 +141,7 @@ export function DayEntrySheet({ date, onClose }: DayEntrySheetProps) {
 
   const handleAutoFillFlex = async () => {
     if (!date || remaining <= 0) return
-    const duration = roundDuration(remaining, settings.roundToMinutes)
+    const duration = remaining
     const latestEndMs = entries.reduce((latest, entry) => {
       const ms = new Date(entry.endTime).getTime()
       return ms > latest ? ms : latest
@@ -216,22 +216,20 @@ export function DayEntrySheet({ date, onClose }: DayEntrySheetProps) {
               <label className="text-xs text-muted-foreground">
                 {t("calendar.start")}
               </label>
-              <Input
-                type="time"
-                className="ios-time-input h-11 text-base"
+              <ClockInput
+                label={t("calendar.start")}
                 value={startTime}
-                onChange={(e) => setCustomStartTime(e.target.value)}
+                onChange={setCustomStartTime}
               />
             </div>
             <div className="flex flex-1 flex-col gap-1">
               <label className="text-xs text-muted-foreground">
                 {t("calendar.end")}
               </label>
-              <Input
-                type="time"
-                className="ios-time-input h-11 text-base"
+              <ClockInput
+                label={t("calendar.end")}
                 value={endTime}
-                onChange={(e) => setCustomEndTime(e.target.value)}
+                onChange={setCustomEndTime}
               />
             </div>
           </div>

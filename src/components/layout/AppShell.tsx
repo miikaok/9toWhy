@@ -22,14 +22,14 @@ export function AppShell({ children }: AppShellProps) {
         animate={{ background: gradient }}
         transition={{ duration: 2, ease: "easeInOut" }}
       />
-      {/* Dark overlay — initial matches animate to prevent flash on mount */}
+      {/* Tint the time gradient with the active theme for readable foregrounds. */}
       <motion.div
-        className="fixed inset-0 -z-10 backdrop-blur-sm"
-        initial={{ backgroundColor: `oklch(0.145 0 0 / ${overlayOpacity})` }}
-        animate={{ backgroundColor: `oklch(0.145 0 0 / ${overlayOpacity})` }}
+        className="fixed inset-0 -z-10 bg-background"
+        initial={{ opacity: overlayOpacity }}
+        animate={{ opacity: overlayOpacity }}
         transition={{ duration: 2, ease: "easeInOut" }}
       />
-      <main className="box-border flex h-svh flex-col overflow-hidden pt-[env(safe-area-inset-top)] pb-[calc(56px+env(safe-area-inset-bottom))]">
+      <main className="box-border flex h-svh flex-col overflow-hidden pt-[env(safe-area-inset-top)] pb-[calc(4.25rem+env(safe-area-inset-bottom))]">
         {children}
       </main>
     </div>

@@ -173,8 +173,8 @@ export function exportMonthReport(
     set(C.flex, rowIdx, num(toDay(flexMinutes), FMT_DUR))
     set(C.target, rowIdx, num(toDay(settings.totalWorkMinutes), FMT_DUR))
 
-    // Balance formula: Work – Target, but only when work entries exist
-    // (mirrors getDailyFlex which returns 0 for flex-only days)
+    // Raw Work – Target, only when work entries exist. Unlike getDailyFlex,
+    // this export preserves the exact difference without flex rounding.
     const workedCol = XLSX.utils.encode_col(C.worked)
     const targetCol = XLSX.utils.encode_col(C.target)
     set(

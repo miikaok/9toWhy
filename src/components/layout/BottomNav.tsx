@@ -21,7 +21,7 @@ interface BottomNavProps {
 export function BottomNav({ activeTab, onTabChange }: BottomNavProps) {
   const { t } = useI18n()
   return (
-    <nav className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)*-1)] z-50 border-t border-white/10 bg-background pb-[calc(env(safe-area-inset-bottom)+2px)] backdrop-blur-xl">
+    <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-border/70 bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl">
       <div className="mx-auto flex max-w-md items-center justify-around">
         {TABS.map((tab) => {
           const isActive = activeTab === tab.id
@@ -31,18 +31,18 @@ export function BottomNav({ activeTab, onTabChange }: BottomNavProps) {
               key={tab.id}
               onClick={() => onTabChange(tab.id)}
               className={cn(
-                "relative flex flex-1 flex-col items-center gap-0.5 py-2 pt-3 transition-colors",
+                "relative flex flex-1 flex-col h-14 items-center justify-center gap-1 transition-colors",
                 isActive ? "text-primary" : "text-muted-foreground"
               )}
             >
               {isActive && (
                 <motion.div
                   layoutId="activeTab"
-                  className="absolute -top-px left-1/2 h-0.5 w-8 -translate-x-1/2 rounded-full bg-primary"
+                  className="absolute top-1.5 h-7 w-12 rounded-full bg-primary/10"
                   transition={{ type: "spring", stiffness: 500, damping: 35 }}
                 />
               )}
-              <Icon className="size-5" />
+              <Icon className="relative size-5" strokeWidth={1.75} />
               <span className="text-[10px] font-medium">
                 {t(`tabs.${tab.id}`)}
               </span>

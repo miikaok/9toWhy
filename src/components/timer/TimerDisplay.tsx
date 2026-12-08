@@ -23,7 +23,7 @@ export function TimerDisplay({
         width="280"
         height="280"
         viewBox="0 0 280 280"
-        className="-rotate-90"
+        className="size-[clamp(11rem,32svh,17.5rem)] -rotate-90"
       >
         <circle
           cx="140"
@@ -31,15 +31,15 @@ export function TimerDisplay({
           r="120"
           fill="none"
           stroke="currentColor"
-          strokeWidth="8"
-          className="text-muted/30"
+          strokeWidth="5"
+          className="text-primary/15"
         />
         <motion.circle
           cx="140"
           cy="140"
           r="120"
           fill="none"
-          strokeWidth="8"
+          strokeWidth="5"
           strokeLinecap="round"
           className={overTarget ? "text-destructive" : "text-primary"}
           style={{
@@ -54,7 +54,7 @@ export function TimerDisplay({
       </svg>
       <div className="absolute flex flex-col items-center gap-1">
         <motion.span
-          className="text-4xl font-bold tracking-tight tabular-nums"
+          className="text-4xl font-semibold tracking-[-0.045em] tabular-nums"
           animate={{ scale: isRunning ? [1, 1.01, 1] : 1 }}
           transition={{ duration: 1, repeat: isRunning ? Infinity : 0 }}
         >

@@ -34,14 +34,12 @@ export function DailyBreakdown({ days, settings }: DailyBreakdownProps) {
 
   if (days.length === 0) {
     return (
-      <ScrollArea className="h-full rounded-xl border bg-card/60 backdrop-blur-sm">
-        <div className="flex flex-col items-center gap-2 py-12 text-center">
-          <CalendarX2 className="size-8 text-muted-foreground" />
-          <p className="text-sm text-muted-foreground">
-            {t("report.noEntriesForMonth")}
-          </p>
-        </div>
-      </ScrollArea>
+      <div className="flex h-full flex-col items-center justify-center gap-2 rounded-xl border bg-card/60 px-4 text-center backdrop-blur-sm">
+        <CalendarX2 className="size-8 text-muted-foreground" />
+        <p className="text-sm text-muted-foreground">
+          {t("report.noEntriesForMonth")}
+        </p>
+      </div>
     )
   }
 
@@ -120,9 +118,9 @@ export function DailyBreakdown({ days, settings }: DailyBreakdownProps) {
               <div className="min-w-0 flex-1">
                 {dayStart && dayEnd && (
                   <p className="text-xs text-muted-foreground tabular-nums">
-                    {formatLocaleDate(dayStart, "p", locale)}
+                    {formatLocaleDate(dayStart, "HH:mm", locale)}
                     {" – "}
-                    {formatLocaleDate(dayEnd, "p", locale)}
+                    {formatLocaleDate(dayEnd, "HH:mm", locale)}
                   </p>
                 )}
                 {/* Entry type dots */}

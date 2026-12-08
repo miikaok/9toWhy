@@ -43,6 +43,21 @@ export function getDailyFlexUsed(
   return flexMinutes - breakCovered
 }
 
+// Adding work uses the full target, including on a previously flex-only day.
+// Completion actions must keep this exact deficit rather than round it again.
+export function getWorkCompletionMinutes(
+  entries: WorkEntry[],
+  settings: Settings,
+  additionalWorkMinutes = 0
+): number {
+  return Math.max(
+    getEffectiveDailyTarget(settings) -
+      getDailyWorkedMinutes(entries) -
+      additionalWorkMinutes,
+    0
+  )
+}
+
 export function getRemainingDayMinutes(
   entries: WorkEntry[],
   settings: Settings

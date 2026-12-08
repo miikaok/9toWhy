@@ -55,7 +55,15 @@ export function useAllEntries(): WorkEntry[] {
 }
 
 export async function saveSettings(settings: Partial<Settings>) {
-  await db.settings.put({ ...DEFAULT_SETTINGS, ...settings, id: "default" })
+  await db.transaction("rw", db.settings, async () => {
+    const current = await db.settings.get("default")
+    await db.settings.put({
+      ...DEFAULT_SETTINGS,
+      ...current,
+      ...settings,
+      id: "default",
+    })
+  })
 }
 
 export async function saveTimerState(state: Partial<TimerState>) {

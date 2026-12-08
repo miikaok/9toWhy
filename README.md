@@ -16,9 +16,18 @@ Because apparently every time tracker must choose one:
 
 - Track work with a live timer
 - Add/edit day entries from calendar view
+- Configure your daily work time independently of default entry times (for example, 07:30)
 - Use flex time directly from selected time range
 - See reports and a flex bank transaction view
 - Save everything locally in IndexedDB (your data stays on your device)
+
+## Workday calculations
+
+In **Settings**, set **Total work time (HH:MM)** to your daily target, such as `07:30`. Valid changes save automatically. Default start and end times only prefill calendar entries; they do not set the target. Existing users keep their saved target, and new installations default to `08:00`.
+
+The target includes breaks. Work above the target earns flex using the configured rounding; an uncovered short day does not debit the bank. A full day off costs the target minus one break, while days containing both work and flex use the full target. The weekly target assumes five workdays. Completion actions fill the exact target even when it is not a multiple of the rounding interval. Excel shows the raw work-minus-target balance; the app rounds daily flex using your rounding setting.
+
+This is one global target: changing it recalculates past reports, Excel targets and flex balances using the new value. It does not change recorded entry durations.
 
 ## Install As PWA
 

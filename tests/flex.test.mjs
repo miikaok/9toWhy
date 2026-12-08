@@ -4,6 +4,9 @@ import {
   calculateFlexBeforeDate,
   calculateTotalFlex,
   getDailyFlex,
+  getDaySummary,
+  getEffectiveDailyTarget,
+  getWorkCompletionMinutes,
   getDailyFlexUsed,
   getDailyOffCost,
   getFullDaysOff,
@@ -104,4 +107,99 @@ test("an uncovered short workday does not drain the bank", () => {
   assert.equal(getDailyFlex(shortDay, settings), -60)
   assert.equal(netDayFlexBalance(shortDay, settings), 0)
   assert.equal(getRemainingDayMinutes(shortDay, settings), 60)
+})
+
+for (const target of [450, 465]) {
+  test(`${target}-minute workdays use the configured target throughout flex calculations`, () => {
+    const shorterDay = { ...settings, totalWorkMinutes: target }
+    const regular = [entry("2026-09-01", "manual", target)]
+    const overtime = [entry("2026-09-02", "timer", target + 15)]
+    const mixed = [
+      entry("2026-09-03", "timer", target - 60),
+      entry("2026-09-03", "flex", 60, 2),
+    ]
+    const fullDayOff = [entry("2026-09-04", "flex", target)]
+    assert.equal(getDailyFlex(regular, shorterDay), 0)
+    assert.equal(getRemainingDayMinutes(regular, shorterDay), 0)
+    assert.equal(getDailyFlex(overtime, shorterDay), 15)
+    assert.equal(getRemainingDayMinutes(mixed, shorterDay), 0)
+    assert.equal(getDailyFlexUsed(mixed, shorterDay), 60)
+    assert.equal(getDailyOffCost(shorterDay), target - 30)
+    assert.equal(getDailyFlexUsed(fullDayOff, shorterDay), target - 30)
+    assert.equal(getRemainingDayMinutes(fullDayOff, shorterDay), 0)
+    assert.equal(getFullDaysOff(2 * (target - 30), shorterDay), 2)
+    assert.equal(
+      calculateTotalFlex(
+        [...regular, ...overtime, ...mixed, ...fullDayOff],
+        shorterDay
+      ),
+      15 - 60 - (target - 30)
+    )
+  })
+}
+
+for (const [target, rounding] of [
+  [455, 15],
+  [465, 30],
+  [450, 15],
+]) {
+  test(`${target}-minute targets complete exactly with ${rounding}-minute rounding`, () => {
+    const config = {
+      ...settings,
+      totalWorkMinutes: target,
+      roundToMinutes: rounding,
+    }
+    const date = "2026-09-10"
+    const imported = [entry(date, "import", 900)]
+    const fullWork = entry(
+      date,
+      "manual",
+      getWorkCompletionMinutes(imported, config),
+      2
+    )
+    const completed = [...imported, fullWork]
+    assert.equal(fullWork.duration, target)
+    assert.equal(getEffectiveDailyTarget(config), target)
+    assert.equal(getRemainingDayMinutes(completed, config), 0)
+    assert.equal(getWorkCompletionMinutes(completed, config), 0)
+    assert.equal(getDaySummary(date, completed, config).dailyFlex, 0)
+    assert.equal(netDayFlexBalance(completed, config), 900)
+
+    const partial = [entry(date, "timer", 420)]
+    const deficit = getWorkCompletionMinutes(partial, config)
+    const filled = [...partial, entry(date, "flex", deficit, 2)]
+    assert.equal(deficit, target - 420)
+    assert.equal(getRemainingDayMinutes(filled, config), 0)
+    assert.equal(getDailyFlexUsed(filled, config), deficit)
+    assert.equal(getWorkCompletionMinutes(filled, config), 0)
+    assert.equal(getWorkCompletionMinutes(filled, config, 15), 0)
+
+    // Timer-stop and recovery subtract the new session as well as saved flex.
+    const priorFlex = [entry(date, "flex", 15)]
+    assert.equal(getWorkCompletionMinutes(priorFlex, config, 420), target - 435)
+    const almostComplete = [entry(date, "timer", target - 1)]
+    assert.equal(getWorkCompletionMinutes(almostComplete, config), 1)
+    const oneMinuteFilled = [...almostComplete, entry(date, "flex", 1, 2)]
+    assert.equal(getRemainingDayMinutes(oneMinuteFilled, config), 0)
+
+    const flexOnly = [entry(date, "flex", target - 31)]
+    assert.equal(getRemainingDayMinutes(flexOnly, config), 1)
+    const fullFlex = [...flexOnly, entry(date, "flex", 1, 2)]
+    assert.equal(getRemainingDayMinutes(fullFlex, config), 0)
+    assert.equal(getDailyFlexUsed(fullFlex, config), target - 30)
+  })
+}
+
+test("changing the global target updates summaries, completion and historical bank totals", () => {
+  const date = "2026-09-11"
+  const entries = [entry(date, "timer", 450)]
+  const shorter = { ...settings, totalWorkMinutes: 450 }
+  assert.equal(getRemainingDayMinutes(entries, settings), 30)
+  assert.equal(getRemainingDayMinutes(entries, shorter), 0)
+  assert.equal(getDaySummary(date, entries, settings).dailyFlex, -30)
+  assert.equal(getDaySummary(date, entries, shorter).dailyFlex, 0)
+  const overtime = [entry(date, "timer", 480)]
+  assert.equal(calculateTotalFlex(overtime, settings), 0)
+  assert.equal(calculateTotalFlex(overtime, shorter), 30)
+  assert.equal(calculateFlexBeforeDate(overtime, shorter, "2026-09-12"), 30)
 })

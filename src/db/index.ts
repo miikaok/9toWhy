@@ -15,7 +15,7 @@ export interface Settings {
   id: string // singleton "default"
   defaultStartTime: string // HH:MM
   defaultEndTime: string // HH:MM
-  totalWorkMinutes: number
+  totalWorkMinutes: number // daily clock-span target, including breaks
   breakMinutes: number
   maxWorkMinutes: number
   roundToMinutes: number

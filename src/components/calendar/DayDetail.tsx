@@ -2,7 +2,7 @@ import { useState } from "react"
 import { Trash2, Clock, Pencil } from "lucide-react"
 import { format } from "date-fns"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { ClockInput } from "@/components/ui/clock-input"
 import {
   Dialog,
   DialogContent,
@@ -104,20 +104,18 @@ export function DayDetail({ entries, onSaveEdit }: DayDetailProps) {
             {editing ? (
               <div className="flex min-w-0 flex-1 flex-col gap-2">
                 <div className="flex items-center gap-2">
-                  <Input
-                    type="time"
-                    aria-label={t("calendar.start")}
-                    className="ios-time-input h-11 min-w-0 flex-1 text-base"
+                  <ClockInput
+                    label={t("calendar.start")}
                     value={editStart}
-                    onChange={(e) => setEditStart(e.target.value)}
+                    onChange={setEditStart}
+                    className="flex-1"
                   />
                   <span className="text-muted-foreground">–</span>
-                  <Input
-                    type="time"
-                    aria-label={t("calendar.end")}
-                    className="ios-time-input h-11 min-w-0 flex-1 text-base"
+                  <ClockInput
+                    label={t("calendar.end")}
                     value={editEnd}
-                    onChange={(e) => setEditEnd(e.target.value)}
+                    onChange={setEditEnd}
+                    className="flex-1"
                   />
                 </div>
                 <div className="flex gap-2">
@@ -144,9 +142,13 @@ export function DayDetail({ entries, onSaveEdit }: DayDetailProps) {
                 {/* Time range + label */}
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium tabular-nums">
-                    {formatLocaleDate(new Date(entry.startTime), "p", locale)}
+                    {formatLocaleDate(
+                      new Date(entry.startTime),
+                      "HH:mm",
+                      locale
+                    )}
                     {" – "}
-                    {formatLocaleDate(new Date(entry.endTime), "p", locale)}
+                    {formatLocaleDate(new Date(entry.endTime), "HH:mm", locale)}
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {t(`entryType.${entry.type}`)}
@@ -202,10 +204,7 @@ export function DayDetail({ entries, onSaveEdit }: DayDetailProps) {
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button
-              variant="ghost"
-              onClick={() => setPendingDeleteId(null)}
-            >
+            <Button variant="ghost" onClick={() => setPendingDeleteId(null)}>
               {t("calendar.cancel")}
             </Button>
             <Button

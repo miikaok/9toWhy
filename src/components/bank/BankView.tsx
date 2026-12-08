@@ -188,7 +188,7 @@ export function BankView() {
     >
       {/* Balance summary card */}
       <Card className="bg-card/65 backdrop-blur-sm">
-        <CardContent className="flex flex-col items-center gap-4 pt-6 pb-5">
+        <CardContent className="flex flex-col items-center gap-3 py-2">
           {/* Balance label */}
           <p className="text-xs font-medium tracking-widest text-muted-foreground uppercase">
             {t("bank.availableFlex")}
@@ -225,7 +225,7 @@ export function BankView() {
         </CardHeader>
         <CardContent className="min-h-0 flex-1">
           {transactions.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
+            <p className="grid h-full place-items-center text-center text-sm text-muted-foreground">
               {t("bank.noTransactions")}
             </p>
           ) : (
@@ -299,7 +299,7 @@ export function BankView() {
       {/* Import button */}
       <Button
         variant="outline"
-        className="w-full shrink-0 gap-1.5"
+        className="min-h-11 w-full shrink-0 gap-1.5"
         onPointerDown={hapticTap}
         onClick={() => setImportOpen(true)}
       >

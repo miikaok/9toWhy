@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { addWorkEntry, saveTimerState } from "@/db/hooks"
 import type { TimerState, Settings, WorkEntry } from "@/db"
-import { getDailyWorkedMinutes, getEffectiveDailyTarget } from "@/lib/flex"
+import { getWorkCompletionMinutes, getEffectiveDailyTarget } from "@/lib/flex"
 import { formatDuration, roundDuration, msToMinutes } from "@/lib/time"
 import { hapticError, hapticSuccess, hapticTap } from "@/lib/haptics"
 import { useI18n } from "@/hooks/use-i18n"
@@ -51,23 +51,22 @@ export function ForgotToStopDialog({
   const dailyTarget = getEffectiveDailyTarget(settings)
   const startDate = format(startedAt, "yyyy-MM-dd")
 
-  const saveEntry = async (durationMinutes: number) => {
+  const saveEntry = async (duration: number) => {
     hapticSuccess()
-    const rounded = roundDuration(durationMinutes, settings.roundToMinutes)
 
-    if (rounded > 0) {
-      // Bug 1 fix: endTime is derived from startTime + rounded duration so the
+    if (duration > 0) {
+      // Derive the end time from the saved duration so the
       // stored time range always matches the stored duration. Using wall-clock
       // "now" was wrong -- it would show a 16-hour span for a 7.5-hour entry.
       const endTime = new Date(
-        startedAt.getTime() + rounded * 60000
+        startedAt.getTime() + duration * 60000
       ).toISOString()
 
       await addWorkEntry({
         date: startDate,
         startTime: timerState.startedAt!,
         endTime,
-        duration: rounded,
+        duration,
         type: "timer",
         note: t("forgot.autoRecoveredNote"),
       })
@@ -75,15 +74,13 @@ export function ForgotToStopDialog({
       // Bug 3 fix: honour autoFillFlexOnStop when recovering via this dialog.
       // handleStop in TimerView would have done this, but it is bypassed here.
       if (settings.autoFillFlexOnStop) {
-        const totalCoveredAfter =
-          getDailyWorkedMinutes(startDateEntries) + rounded
-        const deficit = settings.totalWorkMinutes - totalCoveredAfter
-        const flexDuration = roundDuration(
-          Math.max(deficit, 0),
-          settings.roundToMinutes
+        const flexDuration = getWorkCompletionMinutes(
+          startDateEntries,
+          settings,
+          duration
         )
         if (flexDuration > 0) {
-          const flexStart = new Date(startedAt.getTime() + rounded * 60000)
+          const flexStart = new Date(startedAt.getTime() + duration * 60000)
           const flexEnd = new Date(flexStart.getTime() + flexDuration * 60000)
           await addWorkEntry({
             date: startDate,
@@ -128,7 +125,7 @@ export function ForgotToStopDialog({
       return
     }
     setCustomError(false)
-    await saveEntry(total)
+    await saveEntry(roundDuration(total, settings.roundToMinutes))
   }
 
   const clearError = () => setCustomError(false)
@@ -143,7 +140,7 @@ export function ForgotToStopDialog({
           <DialogTitle>{t("forgot.title")}</DialogTitle>
           <DialogDescription>
             {t("forgot.description", {
-              startedAt: formatLocaleDate(startedAt, "PPp", locale),
+              startedAt: formatLocaleDate(startedAt, "PP HH:mm", locale),
               elapsed: formatDuration(elapsedMinutes, locale),
             })}
           </DialogDescription>
@@ -231,7 +228,11 @@ export function ForgotToStopDialog({
             <Button
               variant="secondary"
               onPointerDown={hapticTap}
-              onClick={() => void saveEntry(elapsedMinutes)}
+              onClick={() =>
+                void saveEntry(
+                  roundDuration(elapsedMinutes, settings.roundToMinutes)
+                )
+              }
             >
               {t("forgot.keepFullTime", {
                 value: formatDuration(elapsedMinutes, locale),

@@ -11,7 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
+import { ClockInput } from "@/components/ui/clock-input"
 import { TimerDisplay } from "./TimerDisplay"
 import { TimerControls } from "./TimerControls"
 import { FlexBadge } from "@/components/shared/FlexBadge"
@@ -26,6 +26,7 @@ import {
 import {
   getDailyWorkedMinutes,
   getDailyFlex,
+  getWorkCompletionMinutes,
   getRemainingDayMinutes,
   todayDateString,
 } from "@/lib/flex"
@@ -156,14 +157,10 @@ export function TimerView() {
     }
 
     if (settings.autoFillFlexOnStop && duration > 0) {
-      const totalCoveredAfter =
-        getDailyWorkedMinutes(startDateEntries) + duration
-      const deficit = settings.totalWorkMinutes - totalCoveredAfter
-      // Round the deficit with the same step used for the timer entry itself.
-      // Clamp to zero to avoid over-filling on days already at/over target.
-      const flexDuration = roundDuration(
-        Math.max(deficit, 0),
-        settings.roundToMinutes
+      const flexDuration = getWorkCompletionMinutes(
+        startDateEntries,
+        settings,
+        duration
       )
       if (flexDuration > 0) {
         // Start exactly at stop time -- no gap between the work entry and flex entry
@@ -226,13 +223,7 @@ export function TimerView() {
       showToast(t("timer.fillDayComplete"))
       return
     }
-    const deficit = roundDuration(
-      Math.max(
-        settings.totalWorkMinutes - getDailyWorkedMinutes(todayEntries),
-        0
-      ),
-      settings.roundToMinutes
-    )
+    const deficit = getWorkCompletionMinutes(todayEntries, settings)
     if (deficit <= 0) {
       showToast(t("timer.fillDayComplete"))
       return
@@ -314,7 +305,7 @@ export function TimerView() {
       key="timer"
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className="flex min-h-0 flex-1 flex-col items-center gap-6 overflow-hidden px-4 pt-6"
+      className="flex min-h-0 flex-1 flex-col items-center gap-5 overflow-y-auto px-4 pt-6"
     >
       <div className="text-center">
         <p className="text-sm text-muted-foreground">
@@ -346,8 +337,8 @@ export function TimerView() {
         fillDayLabel={t("timer.fillDayLabel")}
       />
 
-      <Card className="w-full max-w-sm bg-card/60 backdrop-blur-sm">
-        <CardContent className="flex flex-col gap-2 py-4">
+      <Card className="w-full shrink-0 bg-card/65 backdrop-blur-sm">
+        <CardContent className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
             <div className="flex flex-col gap-0.5">
               <span className="text-xs text-muted-foreground">
@@ -369,7 +360,7 @@ export function TimerView() {
             )}
           </div>
           {dayEntryRows.length > 0 && (
-            <div className="max-h-24 overflow-y-auto border-t border-white/10 pt-2 pr-1">
+            <div className="max-h-24 overflow-y-auto border-t border-border pt-2 pr-1">
               <div className="flex flex-col gap-1">
                 {dayEntryRows.map((row) => (
                   <div
@@ -402,11 +393,10 @@ export function TimerView() {
             <label className="text-xs text-muted-foreground">
               {t("timer.teleportPrompt")}
             </label>
-            <Input
-              type="time"
-              className="ios-time-input h-11 text-base"
+            <ClockInput
+              label={t("timer.teleportPrompt")}
               value={teleportTime}
-              onChange={(e) => setTeleportTime(e.target.value)}
+              onChange={setTeleportTime}
             />
           </div>
           <DialogFooter>

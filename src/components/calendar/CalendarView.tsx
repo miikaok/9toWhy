@@ -128,17 +128,19 @@ export function CalendarView() {
           <Button
             variant="ghost"
             size="icon"
+            className="size-11"
             onPointerDown={hapticTap}
             onClick={() => setCurrentMonth(subMonths(currentMonth, 1))}
           >
             <ChevronLeft />
           </Button>
-          <h2 className="text-lg font-semibold">
+          <h2 className="text-lg font-semibold tracking-tight">
             {formatLocaleDate(currentMonth, "LLLL yyyy", locale)}
           </h2>
           <Button
             variant="ghost"
             size="icon"
+            className="size-11"
             onPointerDown={hapticTap}
             onClick={() => setCurrentMonth(addMonths(currentMonth, 1))}
           >
@@ -146,7 +148,7 @@ export function CalendarView() {
           </Button>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto pb-1">
+        <div className="min-h-0 overflow-y-auto p-0.5">
           <div className="grid grid-cols-7 gap-1">
             {weekdays.map((day) => (
               <div
@@ -197,9 +199,9 @@ export function CalendarView() {
           </div>
         </div>
 
-        <div className="flex justify-center pb-1">
+        <div className="flex shrink-0 justify-center">
           <button
-            className="text-xs text-muted-foreground/70 underline-offset-2 hover:text-muted-foreground hover:underline"
+            className="min-h-11 px-3 text-xs text-muted-foreground underline-offset-2 hover:text-muted-foreground hover:underline"
             onClick={() => setLegendOpen(true)}
           >
             {t("calendar.legendLink")}

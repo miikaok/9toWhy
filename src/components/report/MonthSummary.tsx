@@ -26,7 +26,7 @@ function StatCard({ label, icon, children, accent, delay = 0 }: StatCardProps) {
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay }}
-      className="flex flex-col gap-2 rounded-xl bg-card/65 px-3.5 py-3 backdrop-blur-sm"
+      className="flex flex-col gap-2 rounded-xl bg-card/75 px-4 py-3 ring-1 ring-foreground/8 backdrop-blur-sm"
     >
       <div className="flex items-center gap-1.5">
         <span className={cn("text-muted-foreground", accent)}>{icon}</span>

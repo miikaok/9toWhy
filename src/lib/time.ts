@@ -64,6 +64,18 @@ export function parseTimeInput(value: string): number {
   return (h || 0) * 60 + (m || 0)
 }
 
+/** Parse a duration in H:MM or HH:MM, up to 24 hours. */
+export function parseDurationInput(value: string): number | null {
+  if (!/^\d{1,2}:[0-5]\d$/.test(value)) return null
+  const minutes = parseTimeInput(value)
+  return minutes <= 24 * 60 ? minutes : null
+}
+
+export function parseWorkdayDuration(value: string): number | null {
+  const minutes = parseDurationInput(value)
+  return minutes !== null && minutes > 0 ? minutes : null
+}
+
 export function dateTimeToIso(date: string, time: string): string {
   return new Date(`${date}T${time}:00`).toISOString()
 }

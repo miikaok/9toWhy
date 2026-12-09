@@ -7,6 +7,7 @@ import App from "./App.tsx"
 import { ThemeProvider } from "@/components/theme-provider.tsx"
 import { registerSW } from "virtual:pwa-register"
 import { I18nProvider } from "@/i18n/I18nProvider.tsx"
+import { HapticModeContext } from "@/lib/haptics"
 import { useSettings } from "@/db/hooks"
 
 registerSW({
@@ -26,7 +27,9 @@ function AppRoot() {
   const settings = useSettings()
   return (
     <I18nProvider locale={settings.locale}>
-      <App />
+      <HapticModeContext.Provider value={settings.hapticMode}>
+        <App />
+      </HapticModeContext.Provider>
     </I18nProvider>
   )
 }

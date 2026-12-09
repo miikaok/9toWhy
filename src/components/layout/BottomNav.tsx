@@ -1,4 +1,5 @@
 import { Timer, Calendar, BarChart3, Wallet, Settings } from "lucide-react"
+import { TapFeedback } from "@/components/shared/TapFeedback"
 import { cn } from "@/lib/utils"
 import { motion } from "framer-motion"
 import { useI18n } from "@/hooks/use-i18n"
@@ -46,6 +47,7 @@ export function BottomNav({ activeTab, onTabChange }: BottomNavProps) {
               <span className="text-[10px] font-medium">
                 {t(`tabs.${tab.id}`)}
               </span>
+              <TapFeedback />
             </button>
           )
         })}

@@ -24,7 +24,7 @@
     "dexie": "^4.4.2",
     "dexie-react-hooks": "^4.4.0",
     "framer-motion": "^12.38.0",
-    "ios-haptics": "^0.1.4",
+    "ios-haptics": "^3.3.0",
     "lucide-react": "^1.7.0",
     "radix-ui": "^1.4.3",
     "react": "^19.2.4",

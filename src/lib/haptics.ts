@@ -1,6 +1,8 @@
-import { haptic } from "ios-haptics"
+import { createContext } from "react"
 
 export type HapticMode = "off" | "subtle" | "full"
+
+export const HapticModeContext = createContext<HapticMode>("off")
 
 const HAPTIC_MODE_KEY = "9towhy.hapticMode"
 
@@ -22,30 +24,24 @@ export function setHapticMode(mode: HapticMode) {
   localStorage.setItem(HAPTIC_MODE_KEY, mode)
 }
 
+function vibrate(pattern: number | number[]) {
+  if (
+    typeof navigator === "undefined" ||
+    typeof navigator.vibrate !== "function"
+  )
+    return
+  const mode = getHapticMode()
+  if (mode !== "off") navigator.vibrate(mode === "subtle" ? 50 : pattern)
+}
+
 export function hapticTap() {
-  if (!canHaptic()) return
-  if (getHapticMode() === "off") return
-  haptic()
+  vibrate(50)
 }
 
 export function hapticSuccess() {
-  if (!canHaptic()) return
-  const mode = getHapticMode()
-  if (mode === "off") return
-  if (mode === "subtle") {
-    haptic()
-    return
-  }
-  haptic.confirm()
+  vibrate([50, 70, 50])
 }
 
 export function hapticError() {
-  if (!canHaptic()) return
-  const mode = getHapticMode()
-  if (mode === "off") return
-  if (mode === "subtle") {
-    haptic()
-    return
-  }
-  haptic.error()
+  vibrate([50, 70, 50, 70, 50])
 }

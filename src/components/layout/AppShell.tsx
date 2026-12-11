@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
 import { motion } from "framer-motion"
+import { DecemberSnow } from "./DecemberSnow"
 import {
   useTimeGradient,
   useGradientOverlayOpacity,
@@ -29,6 +30,7 @@ export function AppShell({ children }: AppShellProps) {
         animate={{ opacity: overlayOpacity }}
         transition={{ duration: 2, ease: "easeInOut" }}
       />
+      {new Date().getMonth() === 11 && <DecemberSnow />}
       <main className="box-border flex h-svh flex-col overflow-hidden pt-[env(safe-area-inset-top)] pb-[calc(4.25rem+env(safe-area-inset-bottom))]">
         {children}
       </main>

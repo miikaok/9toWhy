@@ -1,0 +1,31 @@
+.december-snow > span {
+  position: absolute;
+  top: -1.5rem;
+  filter: drop-shadow(0 1px 1px rgb(22 92 105 / 40%));
+  animation: december-snowfall linear infinite;
+}
+
+@keyframes december-snowfall {
+  from {
+    transform: translate3d(0, 0, 0) rotate(-18deg);
+  }
+  50% {
+    transform: translate3d(var(--snow-drift), calc(50dvh + 0.75rem), 0)
+      rotate(12deg);
+  }
+  to {
+    transform: translate3d(0, calc(100dvh + 1.5rem), 0) rotate(38deg);
+  }
+}
+
+@media (max-width: 40rem) {
+  .december-snow > span:nth-child(even) {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .december-snow > span {
+    animation-play-state: paused;
+  }
+}

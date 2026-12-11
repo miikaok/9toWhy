@@ -210,6 +210,9 @@
     }
   },
   "time": {
+    "hours": "Timmar",
+    "minutes": "Minuter",
+    "setTime": "Ange tid",
     "hourShort": "h",
     "minuteShort": "min"
   }

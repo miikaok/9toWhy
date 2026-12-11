@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react"
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
 import { motion } from "framer-motion"
 import { useDrag } from "@use-gesture/react"
 import { Hand } from "lucide-react"
@@ -137,7 +137,8 @@ export function App() {
   }, [showForgotDialog, timerState.pausedAt])
 
   const activeTabIndex = TAB_ORDER.indexOf(activeTab)
-  const bind = useDrag(
+  const tabArea = useRef<HTMLDivElement>(null)
+  useDrag(
     ({ last, movement: [mx], velocity: [vx], direction: [dx] }) => {
       if (!last) return
       const swipe = Math.abs(mx) > 60 || vx > 0.4
@@ -148,7 +149,7 @@ export function App() {
         setActiveTab(TAB_ORDER[nextIndex])
       }
     },
-    { axis: "x", filterTaps: true }
+    { target: tabArea, axis: "x", filterTaps: true }
   )
 
   const content = useMemo(() => {
@@ -172,7 +173,7 @@ export function App() {
     <AppShell>
       <div
         className="mx-auto flex h-full min-h-0 w-full max-w-md touch-pan-y flex-col overflow-hidden"
-        {...bind()}
+        ref={tabArea}
       >
         <div className="flex min-h-0 flex-1 overflow-hidden">
           <Suspense fallback={null}>{content}</Suspense>

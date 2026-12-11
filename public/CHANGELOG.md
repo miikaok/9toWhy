@@ -1,3 +1,9 @@
+# 1.8.0
+
+- Timer, Calendar and Settings now share a 24-hour clock dial on Android, iPhone and desktop. Tap or drag to choose an hour, then choose a minute. Use the + and − buttons for fine adjustments.
+- Choose Set time to apply your edit. Cancel, tap outside the picker or press Escape to keep the original time. The calendar drawer stays open when you return to your entry.
+- On small phones, the picker uses a compact layout in portrait and places the dial beside the controls in landscape. It follows your light or dark theme and reduced-motion preference.
+
 # 1.7.0
 
 - Turn on Show week numbers in Settings to see ISO week numbers beside each calendar row. A thin blue line joins consecutive days covered entirely by flex time.

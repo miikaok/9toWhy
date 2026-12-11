@@ -210,6 +210,9 @@
     }
   },
   "time": {
+    "hours": "Horas",
+    "minutes": "Minutos",
+    "setTime": "Fijar hora",
     "hourShort": "h",
     "minuteShort": "min"
   }

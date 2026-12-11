@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import {
   addDays,
   format,
@@ -107,7 +107,8 @@ export function CalendarView() {
     return colors?.length === 1 && colors[0] === COLOR_FLEX
   }
 
-  const bind = useDrag(
+  const calendarArea = useRef<HTMLDivElement>(null)
+  useDrag(
     ({ last, movement: [mx], velocity: [vx], direction: [dx] }) => {
       if (!last) return
       const swipe = Math.abs(mx) > 60 || vx > 0.4
@@ -117,7 +118,7 @@ export function CalendarView() {
         dx > 0 ? subMonths(currentMonth, 1) : addMonths(currentMonth, 1)
       )
     },
-    { axis: "x", filterTaps: true }
+    { target: calendarArea, axis: "x", filterTaps: true }
   )
 
   return (
@@ -129,7 +130,7 @@ export function CalendarView() {
     >
       <div
         className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden px-4 pt-6"
-        {...bind()}
+        ref={calendarArea}
       >
         <div className="flex items-center justify-between">
           <Button

@@ -47,13 +47,18 @@ This is one global target: changing it recalculates past reports, Excel targets 
 
 ## Showcase
 
-Screenshots, because if there is no visual proof, people assume this is another spreadsheet.
+Here's a sample workday in light and dark mode. All six screenshots use the same demo data.
 
 <p align="center">
-  <img src=".github/assets/IMG_3320.PNG" alt="Timer screen" width="23%" />
-  <img src=".github/assets/IMG_3318.PNG" alt="Flex bank screen" width="23%" />
-  <img src=".github/assets/IMG_3319.PNG" alt="Report screen" width="23%" />
-  <img src=".github/assets/IMG_3317.PNG" alt="Settings screen" width="23%" />
+  <img src=".github/assets/timer.png" alt="Running timer with 7h 45m logged today and 15 minutes of flex earned" width="31%" />
+  <img src=".github/assets/calendar.png" alt="September calendar showing workdays, early finishes and two days off" width="31%" />
+  <img src=".github/assets/report.png" alt="September report with daily entries and progress toward the weekly target" width="31%" />
+</p>
+
+<p align="center">
+  <img src=".github/assets/bank.png" alt="Flex bank with 17h 30m available and a history of time earned and used" width="31%" />
+  <img src=".github/assets/analytics.png" alt="Work analytics showing monthly hours and average hours by weekday" width="31%" />
+  <img src=".github/assets/settings.png" alt="Workday settings with a 7h 30m target and 15-minute rounding" width="31%" />
 </p>
 
 ## Local Development

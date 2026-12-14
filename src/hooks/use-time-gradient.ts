@@ -78,42 +78,6 @@ function getCurrentGradientColors(): { from: string; to: string } {
   return { from: current.from, to: current.to }
 }
 
-function getCurrentGradient(): string {
-  const { from, to } = getCurrentGradientColors()
-  return `linear-gradient(135deg, ${from}, ${to})`
-}
-
-export function useTimeGradient(): string {
-  const [gradient, setGradient] = useState(getCurrentGradient)
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setGradient(getCurrentGradient())
-    }, 60000)
-    return () => clearInterval(interval)
-  }, [])
-
-  return gradient
-}
-
-export function useIsDarkGradient(): boolean {
-  const now = new Date()
-  const hour = now.getHours()
-  return hour >= 17 || hour < 7
-}
-
-/** Returns a background overlay opacity (0–1) that dims the gradient less during daytime */
-export function useGradientOverlayOpacity(): number {
-  const [opacity, setOpacity] = useState(() => getOverlayOpacity())
-
-  useEffect(() => {
-    const interval = setInterval(() => setOpacity(getOverlayOpacity()), 60000)
-    return () => clearInterval(interval)
-  }, [])
-
-  return opacity
-}
-
 function getOverlayOpacity(): number {
   const hour = new Date().getHours()
   // Night: max dimming. Daytime: let the gradient breathe.
@@ -124,14 +88,36 @@ function getOverlayOpacity(): number {
   return 0.72 // pre-dawn
 }
 
-export function useTimeGradientColors(): { from: string; to: string } {
-  const [colors, setColors] = useState(getCurrentGradientColors)
+function getBackground() {
+  return {
+    ...getCurrentGradientColors(),
+    opacity: getOverlayOpacity(),
+    snow: new Date().getMonth() === 11,
+  }
+}
+
+export function useTimeGradientColors() {
+  const [colors, setColors] = useState(getBackground)
 
   useEffect(() => {
-    const interval = setInterval(() => {
-      setColors(getCurrentGradientColors())
-    }, 60000)
-    return () => clearInterval(interval)
+    function refresh() {
+      if (document.hidden) return
+      const next = getBackground()
+      setColors((previous) =>
+        previous.from === next.from &&
+        previous.to === next.to &&
+        previous.opacity === next.opacity &&
+        previous.snow === next.snow
+          ? previous
+          : next
+      )
+    }
+    const interval = setInterval(refresh, 60_000)
+    document.addEventListener("visibilitychange", refresh)
+    return () => {
+      clearInterval(interval)
+      document.removeEventListener("visibilitychange", refresh)
+    }
   }, [])
 
   return colors

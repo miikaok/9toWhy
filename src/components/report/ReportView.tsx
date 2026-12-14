@@ -1,7 +1,14 @@
-import { lazy, Suspense, useMemo, useState } from "react"
-import { format, startOfWeek, endOfWeek, addMonths, subMonths } from "date-fns"
+import { useTransition, lazy, Suspense, useMemo, useState } from "react"
+import {
+  format,
+  startOfMonth,
+  endOfMonth,
+  startOfWeek,
+  endOfWeek,
+  addMonths,
+  subMonths,
+} from "date-fns"
 import { ChevronLeft, ChevronRight, Download } from "lucide-react"
-import { motion } from "framer-motion"
 import {
   Dialog,
   DialogContent,
@@ -9,10 +16,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { db } from "@/db"
+import { Loading } from "@/components/shared/Loading"
 import { Button } from "@/components/ui/button"
 import { MonthSummary } from "./MonthSummary"
 import { DailyBreakdown } from "./DailyBreakdown"
-import { useEntriesInRange, useEntriesForMonth, useSettings } from "@/db/hooks"
+import { useEntriesInRange, useSettings } from "@/db/hooks"
 import {
   getDailyWorkedMinutes,
   getDaySummary,
@@ -30,38 +38,49 @@ const ReportGraphsDrawer = lazy(() =>
 
 export function ReportView() {
   const { locale, t } = useI18n()
+  const [opening, startOpening] = useTransition()
   const [currentMonth, setCurrentMonth] = useState(new Date())
-  const [graphsOpen, setGraphsOpen] = useState(false)
+  // Defer Recharts until first open. Keep the chosen period across closes.
+  const [graphsOpen, setGraphsOpen] = useState<boolean | null>(null)
   const [exportOpen, setExportOpen] = useState(false)
   const [exportError, setExportError] = useState(false)
   const settings = useSettings()
-  const entries = useEntriesForMonth(
-    currentMonth.getFullYear(),
-    currentMonth.getMonth() + 1
+  const weekOptions = { locale: getDateFnsLocale(locale) }
+  const weekStart = format(startOfWeek(currentMonth, weekOptions), "yyyy-MM-dd")
+  const weekEnd = format(endOfWeek(currentMonth, weekOptions), "yyyy-MM-dd")
+  const monthStart = format(startOfMonth(currentMonth), "yyyy-MM-dd")
+  const monthEnd = format(endOfMonth(currentMonth), "yyyy-MM-dd")
+  // The selected week may include days outside the report month.
+  const entries = useEntriesInRange(
+    weekStart < monthStart ? weekStart : monthStart,
+    weekEnd > monthEnd ? weekEnd : monthEnd
   )
-
   const days = useMemo(() => {
-    return Array.from(groupEntriesByDate(entries), ([date, rows]) =>
+    if (!entries) return []
+    const monthly = entries.filter(
+      (row) => row.date >= monthStart && row.date <= monthEnd
+    )
+    return Array.from(groupEntriesByDate(monthly), ([date, rows]) =>
       getDaySummary(date, rows, settings)
     )
       .filter((day) => day.hasEntries)
       .sort((a, b) => b.date.localeCompare(a.date))
-  }, [entries, settings])
+  }, [entries, settings, monthStart, monthEnd])
 
+  const weeklyWorkedMinutes = useMemo(
+    () =>
+      getDailyWorkedMinutes(
+        entries?.filter(
+          (row) => row.date >= weekStart && row.date <= weekEnd
+        ) ?? []
+      ),
+    [entries, weekStart, weekEnd]
+  )
   const totalMinutes = days.reduce((sum, d) => sum + d.workedMinutes, 0)
   const daysWorked = days.length
   const averageMinutes =
     daysWorked > 0 ? Math.round(totalMinutes / daysWorked) : 0
   const weeklyTargetMinutes = settings.totalWorkMinutes * 5
-  const weekOptions = { locale: getDateFnsLocale(locale) }
-  const weeklyEntries = useEntriesInRange(
-    format(startOfWeek(currentMonth, weekOptions), "yyyy-MM-dd"),
-    format(endOfWeek(currentMonth, weekOptions), "yyyy-MM-dd")
-  )
-  const weeklyWorkedMinutes = useMemo(
-    () => getDailyWorkedMinutes(weeklyEntries),
-    [weeklyEntries]
-  )
 
   async function downloadReport(all: boolean) {
     try {
@@ -111,12 +130,7 @@ export function ReportView() {
   }
 
   return (
-    <motion.div
-      key="report"
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden px-4 pt-6"
-    >
+    <div className="view-enter flex min-h-0 flex-1 flex-col gap-4 overflow-hidden px-4 pt-6">
       <div className="flex items-center justify-between">
         <Button
           variant="ghost"
@@ -141,29 +155,36 @@ export function ReportView() {
         </Button>
       </div>
 
-      <MonthSummary
-        totalMinutes={totalMinutes}
-        averageMinutes={averageMinutes}
-        daysWorked={daysWorked}
-        weeklyWorkedMinutes={weeklyWorkedMinutes}
-        weeklyTargetMinutes={weeklyTargetMinutes}
-      />
+      {entries ? (
+        <>
+          <MonthSummary
+            totalMinutes={totalMinutes}
+            averageMinutes={averageMinutes}
+            daysWorked={daysWorked}
+            weeklyWorkedMinutes={weeklyWorkedMinutes}
+            weeklyTargetMinutes={weeklyTargetMinutes}
+          />
 
-      <div className="min-h-0 flex-1">
-        <DailyBreakdown days={days} settings={settings} />
-      </div>
+          <div className="min-h-0 flex-1">
+            <DailyBreakdown days={days} settings={settings} />
+          </div>
+        </>
+      ) : (
+        <div className="flex-1" aria-busy="true" />
+      )}
       <div className="flex shrink-0 flex-col gap-2">
         <Button
           className="min-h-11 w-full"
           variant="secondary"
           onPointerDown={hapticTap}
-          onClick={() => setGraphsOpen(true)}
+          onClick={() => startOpening(() => setGraphsOpen(true))}
         >
           {t("report.showGraphs")}
         </Button>
         <Button
           className="min-h-11 w-full"
           variant="outline"
+          disabled={!entries}
           onPointerDown={hapticTap}
           onClick={() => {
             setExportError(false)
@@ -192,9 +213,12 @@ export function ReportView() {
           )}
         </DialogContent>
       </Dialog>
+      {opening && <Loading />}
       <Suspense fallback={null}>
-        <ReportGraphsDrawer open={graphsOpen} onOpenChange={setGraphsOpen} />
+        {graphsOpen !== null && (
+          <ReportGraphsDrawer open={graphsOpen} onOpenChange={setGraphsOpen} />
+        )}
       </Suspense>
-    </motion.div>
+    </div>
   )
 }

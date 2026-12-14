@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react"
 import type { ComponentType } from "react"
-import { motion } from "framer-motion"
 import {
   Card,
   CardContent,
@@ -69,12 +68,7 @@ export function SettingsView() {
   const settings = useSettings()
   const [showAppData, setShowAppData] = useState(false)
   return (
-    <motion.div
-      key="settings"
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden px-4 pt-6"
-    >
+    <div className="view-enter flex min-h-0 flex-1 flex-col gap-4 overflow-hidden px-4 pt-6">
       <Card className="flex min-h-0 flex-1 flex-col bg-card/65 backdrop-blur-sm">
         <CardHeader>
           <div className="flex items-center justify-between gap-3">
@@ -109,7 +103,7 @@ export function SettingsView() {
           )}
         </CardContent>
       </Card>
-    </motion.div>
+    </div>
   )
 }
 

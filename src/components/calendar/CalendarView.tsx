@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react"
+import { useTransition, lazy, Suspense, useMemo, useRef, useState } from "react"
 import {
   addDays,
   format,
@@ -10,11 +10,9 @@ import {
   eachWeekOfInterval,
   addMonths,
   subMonths,
-  isSameMonth,
   isToday,
 } from "date-fns"
 import { ChevronLeft, ChevronRight } from "lucide-react"
-import { motion } from "framer-motion"
 import { useDrag } from "@use-gesture/react"
 import { Button } from "@/components/ui/button"
 import {
@@ -26,7 +24,7 @@ import {
 import { useEntriesInRange, useSettings } from "@/db/hooks"
 import { groupEntriesByDate, getRemainingDayMinutes } from "@/lib/flex"
 import { cn } from "@/lib/utils"
-import { DayEntrySheet } from "./DayEntrySheet"
+import { Loading } from "@/components/shared/Loading"
 import { hapticTap } from "@/lib/haptics"
 import { useI18n } from "@/hooks/use-i18n"
 import {
@@ -34,6 +32,8 @@ import {
   getDateFnsLocale,
   getLocalizedWeekdays,
 } from "@/lib/date-locale"
+
+const DayEntrySheet = lazy(() => import("./DayEntrySheet"))
 
 const COLOR_WORK = "#10b981"
 const COLOR_FLEX = "#3b82f6"
@@ -66,6 +66,7 @@ const LEGEND_ENTRIES: Array<{ colors: string[]; key: string }> = [
 
 export function CalendarView() {
   const { t, locale } = useI18n()
+  const [opening, startOpening] = useTransition()
   const [currentMonth, setCurrentMonth] = useState(new Date())
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
   const [legendOpen, setLegendOpen] = useState(false)
@@ -77,8 +78,19 @@ export function CalendarView() {
     format(addDays(monthStart, -1), "yyyy-MM-dd"),
     format(addDays(monthEnd, 1), "yyyy-MM-dd")
   )
-  const days = eachDayOfInterval({ start: monthStart, end: monthEnd })
-  const weekdays = getLocalizedWeekdays(locale)
+  const days = useMemo(
+    () =>
+      eachDayOfInterval({
+        start: startOfMonth(currentMonth),
+        end: endOfMonth(currentMonth),
+      }).map((day) => ({
+        day,
+        dateStr: format(day, "yyyy-MM-dd"),
+        label: formatLocaleDate(day, "PPPP", locale),
+      })),
+    [currentMonth, locale]
+  )
+  const weekdays = useMemo(() => getLocalizedWeekdays(locale), [locale])
   const weekStartsOn = getDateFnsLocale(locale).options?.weekStartsOn ?? 1
 
   const startDayOfWeek = getDay(monthStart)
@@ -86,6 +98,7 @@ export function CalendarView() {
 
   const markers = useMemo(() => {
     const byDate = new Map<string, string[]>()
+    if (!entries) return byDate
     for (const [date, dayEntries] of groupEntriesByDate(entries)) {
       const work = dayEntries.some(
         (e) => e.type === "manual" || e.type === "timer"
@@ -122,12 +135,7 @@ export function CalendarView() {
   )
 
   return (
-    <motion.div
-      key="calendar"
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="flex min-h-0 flex-1 overflow-hidden"
-    >
+    <div className="view-enter flex min-h-0 flex-1 overflow-hidden">
       <div
         className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden px-4 pt-6"
         ref={calendarArea}
@@ -204,35 +212,28 @@ export function CalendarView() {
               <div key={`empty-${i}`} />
             ))}
 
-            {days.map((day) => {
-              const dateStr = format(day, "yyyy-MM-dd")
+            {days.map(({ day, dateStr, label }) => {
               const colors = markers.get(dateStr) ?? []
-              const fullFlex = fullFlexDay(day)
+              const fullFlex = colors.length === 1 && colors[0] === COLOR_FLEX
               const joinsPrevious = fullFlex && fullFlexDay(addDays(day, -1))
               const joinsNext = fullFlex && fullFlexDay(addDays(day, 1))
               const today = isToday(day)
 
               return (
-                <motion.button
+                <button
                   key={dateStr}
-                  aria-label={formatLocaleDate(day, "PPPP", locale)}
-                  whileTap={{ scale: 0.95 }}
-                  onClick={() => setSelectedDate(dateStr)}
+                  aria-label={label}
+                  onClick={() => startOpening(() => setSelectedDate(dateStr))}
                   className={cn(
-                    "relative flex flex-col items-center gap-0.5 rounded-lg py-2 transition-colors",
+                    "relative flex flex-col items-center gap-0.5 rounded-lg py-2 transition-[color,background-color,scale] motion-safe:active:scale-95",
                     today && "bg-primary/10",
                     selectedDate === dateStr && "ring-2 ring-primary"
                   )}
                 >
                   <span
-                    className={cn(
-                      "text-sm tabular-nums",
-                      today && "font-bold",
-                      !isSameMonth(day, currentMonth) &&
-                        "text-muted-foreground/50"
-                    )}
+                    className={cn("text-sm tabular-nums", today && "font-bold")}
                   >
-                    {formatLocaleDate(day, "d", locale)}
+                    {day.getDate()}
                   </span>
                   <span
                     className="relative flex h-2 w-full justify-center"
@@ -253,7 +254,7 @@ export function CalendarView() {
                       style={getDotStyle(colors)}
                     />
                   </span>
-                </motion.button>
+                </button>
               )
             })}
           </div>
@@ -301,12 +302,17 @@ export function CalendarView() {
           </DialogContent>
         </Dialog>
 
-        <DayEntrySheet
-          key={`${selectedDate ?? "no-date"}:${settings.defaultStartTime}:${settings.defaultEndTime}`}
-          date={selectedDate}
-          onClose={() => setSelectedDate(null)}
-        />
+        {opening && <Loading />}
+        <Suspense fallback={null}>
+          {selectedDate && (
+            <DayEntrySheet
+              key={`${selectedDate}:${settings.defaultStartTime}:${settings.defaultEndTime}`}
+              date={selectedDate}
+              onClose={() => setSelectedDate(null)}
+            />
+          )}
+        </Suspense>
       </div>
-    </motion.div>
+    </div>
   )
 }

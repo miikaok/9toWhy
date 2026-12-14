@@ -1,18 +1,21 @@
-import { VirtualRows } from "@/components/shared/VirtualRows"
-import { useState, useEffect, useMemo, useCallback } from "react"
-import { format, getISOWeek } from "date-fns"
-import { motion } from "framer-motion"
-import { Card, CardContent } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import { ClockInput } from "@/components/ui/clock-input"
+  lazy,
+  memo,
+  Suspense,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  useTransition,
+  type ReactNode,
+} from "react"
+import { getISOWeek } from "date-fns"
+import { Card, CardContent } from "@/components/ui/card"
+import type { WorkEntry } from "@/db"
+import { Loading } from "@/components/shared/Loading"
+import { elapsedMs } from "@/lib/timer"
 import { TimerDisplay } from "./TimerDisplay"
 import { TimerControls } from "./TimerControls"
 import { FlexBadge } from "@/components/shared/FlexBadge"
@@ -21,6 +24,7 @@ import {
   useSettings,
   useTimerState,
   useEntriesForDate,
+  finishTimer,
   addWorkEntry,
   saveTimerState,
 } from "@/db/hooks"
@@ -37,64 +41,58 @@ import { useI18n } from "@/hooks/use-i18n"
 import { useToast } from "@/hooks/use-toast"
 import { formatLocaleDate } from "@/lib/date-locale"
 
+const TodayEntries = lazy(() => import("./TodayEntries"))
+const TeleportDialog = lazy(() => import("./TeleportDialog"))
+
+function useToday() {
+  const [today, setToday] = useState(todayDateString)
+  useEffect(() => {
+    let timeout: number
+    function scheduleMidnight() {
+      clearTimeout(timeout)
+      const now = new Date()
+      const midnight = new Date(now).setHours(24, 0, 0, 0)
+      timeout = window.setTimeout(refresh, midnight - now.getTime())
+    }
+    function refresh() {
+      setToday(todayDateString())
+      scheduleMidnight()
+    }
+    scheduleMidnight()
+    document.addEventListener("visibilitychange", refresh)
+    return () => {
+      clearTimeout(timeout)
+      document.removeEventListener("visibilitychange", refresh)
+    }
+  }, [])
+  return today
+}
+
 export function TimerView() {
+  const today = useToday()
+  const entries = useEntriesForDate(today)
+  if (!entries) return <Loading />
+  return <Timer today={today} todayEntries={entries} />
+}
+
+function Timer({
+  today,
+  todayEntries,
+}: {
+  today: string
+  todayEntries: WorkEntry[]
+}) {
   const { t, locale } = useI18n()
   const { showToast, toast } = useToast()
   const settings = useSettings()
   const timerState = useTimerState()
-  const today = todayDateString()
-  const todayEntries = useEntriesForDate(today)
-  const timerStartDate = timerState.startedAt
-    ? format(new Date(timerState.startedAt), "yyyy-MM-dd")
-    : today
-  const startDateEntries = useEntriesForDate(timerStartDate)
-  const dailyTarget = settings.totalWorkMinutes
-  const workedMinutes = getDailyWorkedMinutes(todayEntries)
-  const dailyFlex = getDailyFlex(todayEntries, settings)
   const weekNumber = getISOWeek(new Date())
 
-  const [nowMs, setNowMs] = useState(0)
+  const [opening, startOpening] = useTransition()
   const [teleportOpen, setTeleportOpen] = useState(false)
-  const [teleportTime, setTeleportTime] = useState(settings.defaultStartTime)
 
   const isRunning = timerState.running && !timerState.pausedAt
   const isPaused = timerState.running && !!timerState.pausedAt
-
-  useEffect(() => {
-    if (!timerState.running || !timerState.startedAt || timerState.pausedAt) {
-      return
-    }
-    const frame = requestAnimationFrame(() => setNowMs(Date.now()))
-    const interval = setInterval(() => setNowMs(Date.now()), 1000)
-    return () => {
-      cancelAnimationFrame(frame)
-      clearInterval(interval)
-    }
-  }, [timerState.running, timerState.startedAt, timerState.pausedAt])
-
-  const elapsedMs = useMemo(() => {
-    if (!timerState.running || !timerState.startedAt) {
-      return timerState.accumulatedMs
-    }
-    if (timerState.pausedAt) {
-      const pausedElapsed =
-        new Date(timerState.pausedAt).getTime() -
-        new Date(timerState.startedAt).getTime()
-      return timerState.accumulatedMs + pausedElapsed
-    }
-    const effectiveNow =
-      nowMs === 0 ? new Date(timerState.startedAt).getTime() : nowMs
-    const sessionMs = effectiveNow - new Date(timerState.startedAt).getTime()
-    return timerState.accumulatedMs + sessionMs
-  }, [timerState, nowMs])
-
-  useEffect(() => {
-    if (!isRunning) return
-    if (timerState.pausedAt) return
-    const maxMs = minutesToMs(settings.maxWorkMinutes)
-    if (elapsedMs <= maxMs) return
-    void saveTimerState({ pausedAt: new Date().toISOString() })
-  }, [elapsedMs, isRunning, timerState.pausedAt, settings.maxWorkMinutes])
 
   const handleStart = useCallback(async () => {
     hapticTap()
@@ -116,13 +114,10 @@ export function TimerView() {
   const handleResume = useCallback(async () => {
     if (!timerState.startedAt || !timerState.pausedAt) return
     hapticTap()
-    const sessionMs =
-      new Date(timerState.pausedAt).getTime() -
-      new Date(timerState.startedAt).getTime()
     await saveTimerState({
       startedAt: new Date().toISOString(),
       pausedAt: null,
-      accumulatedMs: timerState.accumulatedMs + sessionMs,
+      accumulatedMs: elapsedMs(timerState, Date.now()),
     })
   }, [timerState])
 
@@ -130,91 +125,15 @@ export function TimerView() {
     if (!timerState.startedAt) return
     hapticSuccess()
 
-    let totalMs = timerState.accumulatedMs
-    // Capture stop time once -- shared between the timer entry and the flex entry
-    // to guarantee zero gap between them
     const stopTime = new Date()
-    if (!timerState.pausedAt) {
-      totalMs += stopTime.getTime() - new Date(timerState.startedAt).getTime()
-    } else {
-      totalMs +=
-        new Date(timerState.pausedAt).getTime() -
-        new Date(timerState.startedAt).getTime()
-    }
-
-    const rawMinutes = msToMinutes(totalMs)
-    const duration = roundDuration(rawMinutes, settings.roundToMinutes)
-    const startDate = format(new Date(timerState.startedAt), "yyyy-MM-dd")
-
-    if (duration > 0) {
-      await addWorkEntry({
-        date: startDate,
-        startTime: timerState.startedAt,
-        endTime: stopTime.toISOString(),
-        duration,
-        type: "timer",
-        note: "",
-      })
-    }
-
-    if (settings.autoFillFlexOnStop && duration > 0) {
-      const flexDuration = getWorkCompletionMinutes(
-        startDateEntries,
-        settings,
-        duration
-      )
-      if (flexDuration > 0) {
-        // Start exactly at stop time -- no gap between the work entry and flex entry
-        const flexEnd = new Date(stopTime.getTime() + flexDuration * 60000)
-        await addWorkEntry({
-          date: startDate,
-          startTime: stopTime.toISOString(),
-          endTime: flexEnd.toISOString(),
-          duration: flexDuration,
-          type: "flex",
-          note: t("timer.autoFilledFlexNote"),
-        })
-      }
-    }
-
-    await saveTimerState({
-      running: false,
-      startedAt: null,
-      pausedAt: null,
-      accumulatedMs: 0,
+    const rawMinutes = msToMinutes(elapsedMs(timerState, stopTime.getTime()))
+    await finishTimer(timerState, settings, {
+      duration: roundDuration(rawMinutes, settings.roundToMinutes),
+      end: stopTime,
+      note: "",
+      flexNote: t("timer.autoFilledFlexNote"),
     })
-  }, [timerState, settings, startDateEntries, t])
-
-  const handleTeleportStart = async () => {
-    const [hours, minutes] = teleportTime.split(":").map(Number)
-    if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return
-    const now = new Date()
-    const startedAt = new Date(now)
-    startedAt.setHours(hours, minutes, 0, 0)
-    if (startedAt.getTime() >= now.getTime()) {
-      showToast(t("timer.teleportFuture"))
-      return
-    }
-    if (
-      hasOverlap(
-        startedAt.toISOString(),
-        now.toISOString(),
-        todayEntries.filter((entry) => entry.type !== "import")
-      )
-    ) {
-      showToast(t("timer.teleportOverlap"))
-      return
-    }
-    hapticSuccess()
-    await saveTimerState({
-      running: true,
-      startedAt: startedAt.toISOString(),
-      pausedAt: null,
-      accumulatedMs: 0,
-    })
-    setNowMs(Date.now())
-    setTeleportOpen(false)
-  }
+  }, [timerState, settings, t])
 
   const handleFillDay = useCallback(async () => {
     // Complete today to target for people who skip the timer. Fill only the
@@ -256,34 +175,126 @@ export function TimerView() {
     })
   }, [todayEntries, settings, today, showToast, t])
 
+  return (
+    <div className="view-enter flex min-h-0 flex-1 flex-col items-center gap-5 overflow-y-auto px-4 pt-6">
+      <div className="text-center">
+        <p className="text-sm text-muted-foreground">
+          {formatLocaleDate(new Date(), "cccc, d LLLL", locale)}
+        </p>
+        <p className="text-xs text-muted-foreground/80">
+          {t("timer.weekNumber", { week: weekNumber })}
+        </p>
+      </div>
+
+      <LiveTimer todayEntries={todayEntries}>
+        <TimerControls
+          isRunning={isRunning}
+          isPaused={isPaused}
+          onStart={handleStart}
+          onPause={handlePause}
+          onResume={handleResume}
+          onStop={handleStop}
+          onTeleport={() => startOpening(() => setTeleportOpen(true))}
+          onFillDay={() => void handleFillDay()}
+          fillDayLabel={t("timer.fillDayLabel")}
+        />
+      </LiveTimer>
+      {opening && <Loading />}
+      <Suspense fallback={null}>
+        {teleportOpen && (
+          <TeleportDialog
+            todayEntries={todayEntries}
+            onClose={() => setTeleportOpen(false)}
+          />
+        )}
+      </Suspense>
+      {toast}
+    </div>
+  )
+}
+
+function subscribeToSeconds(notify: () => void) {
+  let interval: number
+  function sync() {
+    clearInterval(interval)
+    if (document.hidden) return
+    notify()
+    interval = window.setInterval(notify, 1000)
+  }
+  sync()
+  document.addEventListener("visibilitychange", sync)
+  return () => {
+    clearInterval(interval)
+    document.removeEventListener("visibilitychange", sync)
+  }
+}
+
+function noClock() {
+  return () => {}
+}
+
+// Keep seconds local. Controls are passed through unchanged, and the summary
+// only needs a new session value when it crosses a rounding boundary.
+function LiveTimer({
+  todayEntries,
+  children,
+}: {
+  todayEntries: WorkEntry[]
+  children: ReactNode
+}) {
+  const timer = useTimerState()
+  const settings = useSettings()
+  const running = timer.running && !!timer.startedAt && !timer.pausedAt
+  const elapsed = useSyncExternalStore(
+    running ? subscribeToSeconds : noClock,
+    () =>
+      running
+        ? Math.floor(elapsedMs(timer, Date.now()) / 1000) * 1000
+        : elapsedMs(timer, 0)
+  )
+  return (
+    <>
+      <TimerDisplay
+        elapsedMs={elapsed}
+        targetMs={minutesToMs(settings.totalWorkMinutes)}
+        isRunning={running}
+      />
+      {children}
+      <TodaySummary
+        todayEntries={todayEntries}
+        sessionMinutes={
+          timer.running
+            ? roundDuration(msToMinutes(elapsed), settings.roundToMinutes)
+            : null
+        }
+      />
+    </>
+  )
+}
+
+const TodaySummary = memo(function TodaySummary({
+  todayEntries,
+  sessionMinutes,
+}: {
+  todayEntries: WorkEntry[]
+  sessionMinutes: number | null
+}) {
+  const { t } = useI18n()
+  const settings = useSettings()
+  const dailyTarget = settings.totalWorkMinutes
   const totalWorkedWithTimer =
-    workedMinutes +
-    (isRunning || isPaused
-      ? roundDuration(msToMinutes(elapsedMs), settings.roundToMinutes)
-      : 0)
-
-  const liveDailyFlex = useMemo(() => {
-    if (!isRunning && !isPaused) return dailyFlex
-    const persistedNonFlexWorked = todayEntries
-      .filter((entry) => entry.type !== "flex" && entry.type !== "import")
-      .reduce((sum, entry) => sum + entry.duration, 0)
-    const liveSessionMinutes = roundDuration(
-      msToMinutes(elapsedMs),
-      settings.roundToMinutes
-    )
-    const totalNonFlexWorked = persistedNonFlexWorked + liveSessionMinutes
-    const rawFlex = totalNonFlexWorked - settings.totalWorkMinutes
-    return roundDuration(rawFlex, settings.roundToMinutes)
-  }, [
-    dailyFlex,
-    elapsedMs,
-    isPaused,
-    isRunning,
-    settings.roundToMinutes,
-    settings.totalWorkMinutes,
-    todayEntries,
-  ])
-
+    getDailyWorkedMinutes(todayEntries) + (sessionMinutes ?? 0)
+  const liveDailyFlex =
+    sessionMinutes === null
+      ? getDailyFlex(todayEntries, settings)
+      : roundDuration(
+          getDailyWorkedMinutes(
+            todayEntries.filter((entry) => entry.type !== "flex")
+          ) +
+            sessionMinutes -
+            dailyTarget,
+          settings.roundToMinutes
+        )
   const dayEntryRows = useMemo(
     () =>
       todayEntries
@@ -295,124 +306,37 @@ export function TimerView() {
     [todayEntries]
   )
 
+  const showRows = useDeferredValue(dayEntryRows.length > 0, false)
+
   return (
-    <motion.div
-      key="timer"
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="flex min-h-0 flex-1 flex-col items-center gap-5 overflow-y-auto px-4 pt-6"
-    >
-      <div className="text-center">
-        <p className="text-sm text-muted-foreground">
-          {formatLocaleDate(new Date(), "cccc, d LLLL", locale)}
-        </p>
-        <p className="text-xs text-muted-foreground/80">
-          {t("timer.weekNumber", { week: weekNumber })}
-        </p>
-      </div>
-
-      <TimerDisplay
-        elapsedMs={elapsedMs}
-        targetMs={minutesToMs(dailyTarget)}
-        isRunning={isRunning}
-      />
-
-      <TimerControls
-        isRunning={isRunning}
-        isPaused={isPaused}
-        onStart={handleStart}
-        onPause={handlePause}
-        onResume={handleResume}
-        onStop={handleStop}
-        onTeleport={() => {
-          setTeleportTime(settings.defaultStartTime)
-          setTeleportOpen(true)
-        }}
-        onFillDay={() => void handleFillDay()}
-        fillDayLabel={t("timer.fillDayLabel")}
-      />
-
-      <Card className="w-full shrink-0 bg-card/65 backdrop-blur-sm">
-        <CardContent className="flex flex-col gap-2">
-          <div className="flex items-center justify-between">
-            <div className="flex flex-col gap-0.5">
+    <Card className="w-full shrink-0 bg-card/65 backdrop-blur-sm">
+      <CardContent className="flex flex-col gap-2">
+        <div className="flex items-center justify-between">
+          <div className="flex flex-col gap-0.5">
+            <span className="text-xs text-muted-foreground">
+              {t("timer.today")}
+            </span>
+            <span className="text-sm font-medium">
+              <DurationDisplay minutes={totalWorkedWithTimer} />
+              <span className="text-muted-foreground"> / </span>
+              <DurationDisplay minutes={dailyTarget} />
+            </span>
+          </div>
+          {(todayEntries.length > 0 || sessionMinutes !== null) && (
+            <div className="flex flex-col items-end gap-0.5">
               <span className="text-xs text-muted-foreground">
-                {t("timer.today")}
+                {t("timer.flex")}
               </span>
-              <span className="text-sm font-medium">
-                <DurationDisplay minutes={totalWorkedWithTimer} />
-                <span className="text-muted-foreground"> / </span>
-                <DurationDisplay minutes={dailyTarget} />
-              </span>
+              <FlexBadge minutes={liveDailyFlex} />
             </div>
-            {(todayEntries.length > 0 || isRunning || isPaused) && (
-              <div className="flex flex-col items-end gap-0.5">
-                <span className="text-xs text-muted-foreground">
-                  {t("timer.flex")}
-                </span>
-                <FlexBadge minutes={liveDailyFlex} />
-              </div>
-            )}
-          </div>
-          {dayEntryRows.length > 0 && (
-            <VirtualRows
-              rows={dayEntryRows}
-              estimatedHeight={20}
-              className="max-h-24 border-t border-border pt-2 pr-1"
-            >
-              {(row) => (
-                <div className="flex items-center justify-between pb-1 text-xs">
-                  <span className="truncate text-muted-foreground">
-                    {formatLocaleDate(new Date(row.startTime), "HH:mm", locale)}
-                    –{formatLocaleDate(new Date(row.endTime), "HH:mm", locale)}{" "}
-                    · {t(`entryType.${row.type}`)}
-                  </span>
-                  <DurationDisplay
-                    minutes={row.duration}
-                    className="shrink-0 text-foreground/90"
-                  />
-                </div>
-              )}
-            </VirtualRows>
           )}
-        </CardContent>
-      </Card>
-      <Dialog open={teleportOpen} onOpenChange={setTeleportOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t("timer.teleportTitle")}</DialogTitle>
-            <DialogDescription>
-              {t("timer.teleportDescription")}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-col gap-2">
-            <label className="text-xs text-muted-foreground">
-              {t("timer.teleportPrompt")}
-            </label>
-            <ClockInput
-              label={t("timer.teleportPrompt")}
-              value={teleportTime}
-              onChange={setTeleportTime}
-            />
-          </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onPointerDown={hapticTap}
-              onClick={() => setTeleportOpen(false)}
-            >
-              {t("timer.teleportCancel")}
-            </Button>
-            <Button
-              onPointerDown={hapticTap}
-              onClick={() => void handleTeleportStart()}
-            >
-              {t("timer.teleportStart")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-      {toast}
-    </motion.div>
+        </div>
+        <Suspense fallback={null}>
+          {showRows && dayEntryRows.length > 0 && (
+            <TodayEntries dayEntryRows={dayEntryRows} />
+          )}
+        </Suspense>
+      </CardContent>
+    </Card>
   )
-}
+})

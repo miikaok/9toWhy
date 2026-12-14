@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { memo, useEffect, useMemo, useState } from "react"
 import {
   addDays,
   eachDayOfInterval,
@@ -32,6 +32,7 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart"
+import type { WorkEntry } from "@/db"
 import { useAllEntries, useSettings } from "@/db/hooks"
 import {
   getDailyWorkedMinutes,
@@ -52,10 +53,6 @@ export function ReportGraphsDrawer({
   onOpenChange,
 }: ReportGraphsDrawerProps) {
   const { t, locale } = useI18n()
-  const settings = useSettings()
-  const allEntries = useAllEntries()
-  const gradientColors = useTimeGradientColors()
-  const todayDate = useMemo(() => new Date(), [])
   const [months, setMonths] = useState<3 | 6 | 12>(12)
   const [interactionsEnabled, setInteractionsEnabled] = useState(!open)
 
@@ -71,6 +68,74 @@ export function ReportGraphsDrawer({
     return () => clearTimeout(timer)
   }, [open])
 
+  return (
+    <Drawer open={open} onOpenChange={onOpenChange}>
+      <DrawerContent className="mx-auto flex h-[82svh] w-full max-w-md flex-col overflow-hidden">
+        <DrawerHeader className="shrink-0 text-left">
+          <DrawerTitle>{t("report.graphsTitle")}</DrawerTitle>
+          <DrawerDescription>{t("report.graphsDescription")}</DrawerDescription>
+          <div
+            className="mt-1 flex gap-1 rounded-xl bg-muted p-1"
+            role="group"
+            aria-label={t("report.period")}
+          >
+            {([3, 6, 12] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={months === value}
+                className="min-h-10 flex-1 rounded-lg text-sm font-medium text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm"
+                onClick={() => setMonths(value)}
+              >
+                {new Intl.NumberFormat(locale, {
+                  style: "unit",
+                  unit: "month",
+                  unitDisplay: "long",
+                }).format(value)}
+              </button>
+            ))}
+          </div>
+        </DrawerHeader>
+
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(env(safe-area-inset-bottom)+12px)]">
+          <div
+            className={`flex flex-col gap-3 pt-2 ${
+              interactionsEnabled ? "" : "pointer-events-none"
+            }`}
+          >
+            <Graphs months={months} />
+          </div>
+        </div>
+      </DrawerContent>
+    </Drawer>
+  )
+}
+
+// DrawerContent unmounts its children after the exit animation, releasing
+// the history subscription while retaining the selected period above.
+const Graphs = memo(function Graphs({ months }: { months: number }) {
+  const entries = useAllEntries()
+  if (!entries)
+    return (
+      <div
+        className="h-52 rounded-xl bg-card/65 motion-safe:animate-pulse"
+        aria-busy="true"
+      />
+    )
+  return <HistoryCharts allEntries={entries} months={months} />
+})
+
+function HistoryCharts({
+  allEntries,
+  months,
+}: {
+  allEntries: WorkEntry[]
+  months: number
+}) {
+  const { t, locale } = useI18n()
+  const settings = useSettings()
+  const gradientColors = useTimeGradientColors()
+  const todayDate = useMemo(() => new Date(), [])
   const periodStart = useMemo(
     () => startOfMonth(subMonths(todayDate, months - 1)),
     [todayDate, months]
@@ -185,166 +250,122 @@ export function ReportGraphsDrawer({
   } satisfies ChartConfig
 
   return (
-    <Drawer open={open} onOpenChange={onOpenChange}>
-      <DrawerContent className="mx-auto flex h-[82svh] w-full max-w-md flex-col overflow-hidden">
-        <DrawerHeader className="shrink-0 text-left">
-          <DrawerTitle>{t("report.graphsTitle")}</DrawerTitle>
-          <DrawerDescription>{t("report.graphsDescription")}</DrawerDescription>
-          <div
-            className="mt-1 flex gap-1 rounded-xl bg-muted p-1"
-            role="group"
-            aria-label={t("report.period")}
+    <>
+      <Card className="bg-card/65 backdrop-blur-sm">
+        <CardHeader>
+          <CardTitle>{t("report.hoursPerMonth")}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ChartContainer
+            config={monthChartConfig}
+            className="aspect-auto! h-52 w-full"
           >
-            {([3, 6, 12] as const).map((value) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={months === value}
-                className="min-h-10 flex-1 rounded-lg text-sm font-medium text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm"
-                onClick={() => setMonths(value)}
-              >
-                {new Intl.NumberFormat(locale, {
-                  style: "unit",
-                  unit: "month",
-                  unitDisplay: "long",
-                }).format(value)}
-              </button>
-            ))}
-          </div>
-        </DrawerHeader>
+            <BarChart data={monthChartData}>
+              <CartesianGrid vertical={false} />
+              <XAxis dataKey="month" tickLine={false} axisLine={false} />
+              <YAxis
+                tickLine={false}
+                axisLine={false}
+                width={32}
+                tickFormatter={(value) => `${value}h`}
+              />
+              <ChartTooltip
+                cursor={false}
+                content={
+                  <ChartTooltipContent formatter={(value) => `${value}h`} />
+                }
+              />
+              <Bar dataKey="hours" fill="var(--color-hours)" radius={4} />
+            </BarChart>
+          </ChartContainer>
+        </CardContent>
+      </Card>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(env(safe-area-inset-bottom)+12px)]">
-          <div
-            className={`flex flex-col gap-3 pt-2 ${
-              interactionsEnabled ? "" : "pointer-events-none"
-            }`}
+      <Card className="bg-card/65 backdrop-blur-sm">
+        <CardHeader>
+          <CardTitle>{t("report.hoursByDayAverage")}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ChartContainer
+            config={weekdayChartConfig}
+            className="aspect-auto! h-52 w-full"
           >
-            <Card className="bg-card/65 backdrop-blur-sm">
-              <CardHeader>
-                <CardTitle>{t("report.hoursPerMonth")}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <ChartContainer
-                  config={monthChartConfig}
-                  className="aspect-auto! h-52 w-full"
-                >
-                  <BarChart data={monthChartData}>
-                    <CartesianGrid vertical={false} />
-                    <XAxis dataKey="month" tickLine={false} axisLine={false} />
-                    <YAxis
-                      tickLine={false}
-                      axisLine={false}
-                      width={32}
-                      tickFormatter={(value) => `${value}h`}
-                    />
-                    <ChartTooltip
-                      cursor={false}
-                      content={
-                        <ChartTooltipContent
-                          formatter={(value) => `${value}h`}
-                        />
-                      }
-                    />
-                    <Bar dataKey="hours" fill="var(--color-hours)" radius={4} />
-                  </BarChart>
-                </ChartContainer>
-              </CardContent>
-            </Card>
+            <BarChart data={weekdayChartData}>
+              <CartesianGrid vertical={false} />
+              <XAxis dataKey="day" tickLine={false} axisLine={false} />
+              <YAxis
+                tickLine={false}
+                axisLine={false}
+                width={32}
+                tickFormatter={(value) => `${value}h`}
+              />
+              <ChartTooltip
+                cursor={false}
+                content={
+                  <ChartTooltipContent formatter={(value) => `${value}h`} />
+                }
+              />
+              <Bar dataKey="avgHours" fill="var(--color-avgHours)" radius={4} />
+            </BarChart>
+          </ChartContainer>
+        </CardContent>
+      </Card>
 
-            <Card className="bg-card/65 backdrop-blur-sm">
-              <CardHeader>
-                <CardTitle>{t("report.hoursByDayAverage")}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <ChartContainer
-                  config={weekdayChartConfig}
-                  className="aspect-auto! h-52 w-full"
-                >
-                  <BarChart data={weekdayChartData}>
-                    <CartesianGrid vertical={false} />
-                    <XAxis dataKey="day" tickLine={false} axisLine={false} />
-                    <YAxis
-                      tickLine={false}
-                      axisLine={false}
-                      width={32}
-                      tickFormatter={(value) => `${value}h`}
-                    />
-                    <ChartTooltip
-                      cursor={false}
-                      content={
-                        <ChartTooltipContent
-                          formatter={(value) => `${value}h`}
-                        />
-                      }
-                    />
-                    <Bar
-                      dataKey="avgHours"
-                      fill="var(--color-avgHours)"
-                      radius={4}
-                    />
-                  </BarChart>
-                </ChartContainer>
-              </CardContent>
-            </Card>
-
-            <Card className="bg-card/65 backdrop-blur-sm">
-              <CardHeader>
-                <CardTitle>{t("report.flexEvolution")}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <ChartContainer
-                  config={flexLineConfig}
-                  className="aspect-auto! h-56 w-full"
-                >
-                  <LineChart data={flexLineData}>
-                    <CartesianGrid vertical={false} />
-                    <XAxis
-                      dataKey="date"
-                      tickLine={false}
-                      axisLine={false}
-                      minTickGap={28}
-                      tickFormatter={(value) => {
-                        const date = new Date(`${value}T00:00:00`)
-                        return date.getDate() === 1
-                          ? formatLocaleDate(date, "LLL", locale)
-                          : ""
-                      }}
-                    />
-                    <YAxis
-                      tickLine={false}
-                      axisLine={false}
-                      width={36}
-                      tickFormatter={(value) => `${value}h`}
-                    />
-                    <ChartTooltip
-                      cursor={false}
-                      content={
-                        <ChartTooltipContent
-                          labelFormatter={(value) =>
-                            formatLocaleDate(
-                              new Date(`${String(value)}T00:00:00`),
-                              "P",
-                              locale
-                            )
-                          }
-                          formatter={(value) => `${value}h`}
-                        />
-                      }
-                    />
-                    <Line
-                      type="monotone"
-                      dataKey="flexHours"
-                      stroke="var(--color-flexHours)"
-                      strokeWidth={2}
-                      dot={false}
-                    />
-                  </LineChart>
-                </ChartContainer>
-              </CardContent>
-            </Card>
-          </div>
-        </div>
-      </DrawerContent>
-    </Drawer>
+      <Card className="bg-card/65 backdrop-blur-sm">
+        <CardHeader>
+          <CardTitle>{t("report.flexEvolution")}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ChartContainer
+            config={flexLineConfig}
+            className="aspect-auto! h-56 w-full"
+          >
+            <LineChart data={flexLineData}>
+              <CartesianGrid vertical={false} />
+              <XAxis
+                dataKey="date"
+                tickLine={false}
+                axisLine={false}
+                minTickGap={28}
+                tickFormatter={(value) => {
+                  const date = new Date(`${value}T00:00:00`)
+                  return date.getDate() === 1
+                    ? formatLocaleDate(date, "LLL", locale)
+                    : ""
+                }}
+              />
+              <YAxis
+                tickLine={false}
+                axisLine={false}
+                width={36}
+                tickFormatter={(value) => `${value}h`}
+              />
+              <ChartTooltip
+                cursor={false}
+                content={
+                  <ChartTooltipContent
+                    labelFormatter={(value) =>
+                      formatLocaleDate(
+                        new Date(`${String(value)}T00:00:00`),
+                        "P",
+                        locale
+                      )
+                    }
+                    formatter={(value) => `${value}h`}
+                  />
+                }
+              />
+              <Line
+                type="monotone"
+                dataKey="flexHours"
+                stroke="var(--color-flexHours)"
+                strokeWidth={2}
+                dot={false}
+              />
+            </LineChart>
+          </ChartContainer>
+        </CardContent>
+      </Card>
+    </>
   )
 }

@@ -1,6 +1,5 @@
 import { Play, Pause, Square, History, CalendarCheck } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { motion } from "framer-motion"
 
 interface TimerControlsProps {
   isRunning: boolean
@@ -27,11 +26,7 @@ export function TimerControls({
 }: TimerControlsProps) {
   if (!isRunning && !isPaused) {
     return (
-      <motion.div
-        initial={{ scale: 0.9, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        className="flex items-center justify-center gap-6"
-      >
+      <div className="flex items-center justify-center gap-6 motion-safe:animate-in motion-safe:zoom-in-90 motion-safe:fade-in">
         <Button
           size="lg"
           variant="secondary"
@@ -52,16 +47,12 @@ export function TimerControls({
         >
           <History className="size-5" />
         </Button>
-      </motion.div>
+      </div>
     )
   }
 
   return (
-    <motion.div
-      initial={{ scale: 0.9, opacity: 0 }}
-      animate={{ scale: 1, opacity: 1 }}
-      className="flex items-center justify-center gap-6"
-    >
+    <div className="flex items-center justify-center gap-6 motion-safe:animate-in motion-safe:zoom-in-90 motion-safe:fade-in">
       {isRunning ? (
         <Button
           size="lg"
@@ -89,6 +80,6 @@ export function TimerControls({
       >
         <Square />
       </Button>
-    </motion.div>
+    </div>
   )
 }

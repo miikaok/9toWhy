@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react"
-import { motion } from "framer-motion"
+import { Loading } from "@/components/shared/Loading"
 import { VirtualRows } from "@/components/shared/VirtualRows"
 import {
   Plus,
@@ -52,14 +52,10 @@ export function BankView() {
   const settings = useSettings()
   const entries = useAllEntries()
 
-  const [importOpen, setImportOpen] = useState(false)
-  const [importHours, setImportHours] = useState("")
-  const [importMinutes, setImportMinutes] = useState("")
-  const [direction, setDirection] = useState<"add" | "subtract">("add")
-  const [importError, setImportError] = useState(false)
   const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null)
 
   const transactions = useMemo<BankTransaction[]>(() => {
+    if (!entries) return []
     const byDate = groupEntriesByDate(entries)
     const list: BankTransaction[] = []
 
@@ -108,68 +104,10 @@ export function BankView() {
     () => transactions.reduce((sum, tx) => sum + tx.minutes, 0),
     [transactions]
   )
+  if (!entries) return <Loading />
   const fullDaysOff = getFullDaysOff(totalAvailableFlex, settings)
 
   const isPositive = totalAvailableFlex >= 0
-
-  const unsignedMinutes = Number(importHours) * 60 + Number(importMinutes)
-  const validDuration =
-    [importHours, importMinutes].every((value) => /^\d*$/.test(value)) &&
-    Number.isSafeInteger(unsignedMinutes) &&
-    unsignedMinutes > 0
-  const adjustment = validDuration
-    ? direction === "add"
-      ? unsignedMinutes
-      : -unsignedMinutes
-    : 0
-
-  const clearImportForm = () => {
-    setDirection("add")
-    setImportHours("")
-    setImportMinutes("")
-    setImportError(false)
-  }
-
-  const handleImportSave = async () => {
-    if (!validDuration) {
-      setImportError(true)
-      hapticError()
-      return
-    }
-    hapticSuccess()
-    const now = new Date()
-    const today = todayDateString()
-    await addWorkEntry({
-      date: today,
-      startTime: now.toISOString(),
-      endTime: now.toISOString(),
-      duration: adjustment,
-      type: "import",
-      note: t("bank.importedNote"),
-    })
-    setImportOpen(false)
-    clearImportForm()
-  }
-
-  const TxIcon = ({ kind }: { kind: BankTransaction["kind"] }) => {
-    if (kind === "used")
-      return (
-        <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-destructive/10">
-          <TrendingDown className="size-3.5 text-destructive" />
-        </div>
-      )
-    if (kind === "imported")
-      return (
-        <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10">
-          <PackageOpen className="size-3.5 text-primary" />
-        </div>
-      )
-    return (
-      <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-emerald-500/10">
-        <TrendingUp className="size-3.5 text-emerald-500" />
-      </div>
-    )
-  }
 
   const txLabel = (kind: BankTransaction["kind"]) => {
     if (kind === "earned") return t("bank.earnedFromWork")
@@ -178,12 +116,7 @@ export function BankView() {
   }
 
   return (
-    <motion.div
-      key="bank"
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden px-4 pt-6"
-    >
+    <div className="view-enter flex min-h-0 flex-1 flex-col gap-4 overflow-hidden px-4 pt-6">
       {/* Balance summary card */}
       <Card className="bg-card/65 backdrop-blur-sm">
         <CardContent className="flex flex-col items-center gap-3 py-2">
@@ -279,6 +212,110 @@ export function BankView() {
         </CardContent>
       </Card>
 
+      <ImportFlex totalAvailableFlex={totalAvailableFlex} />
+
+      {/* Delete imported flex confirm dialog */}
+      <Dialog
+        open={pendingDeleteId !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDeleteId(null)
+        }}
+      >
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{t("bank.deleteImportTitle")}</DialogTitle>
+            <DialogDescription>{t("bank.deleteImportBody")}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setPendingDeleteId(null)}>
+              {t("calendar.cancel")}
+            </Button>
+            <Button
+              variant="destructive"
+              onPointerDown={hapticTap}
+              onClick={() => {
+                void deleteWorkEntry(pendingDeleteId!)
+                hapticSuccess()
+                setPendingDeleteId(null)
+              }}
+            >
+              {t("calendar.delete")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}
+
+function TxIcon({ kind }: { kind: BankTransaction["kind"] }) {
+  if (kind === "used")
+    return (
+      <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-destructive/10">
+        <TrendingDown className="size-3.5 text-destructive" />
+      </div>
+    )
+  if (kind === "imported")
+    return (
+      <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10">
+        <PackageOpen className="size-3.5 text-primary" />
+      </div>
+    )
+  return (
+    <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-emerald-500/10">
+      <TrendingUp className="size-3.5 text-emerald-500" />
+    </div>
+  )
+}
+
+function ImportFlex({ totalAvailableFlex }: { totalAvailableFlex: number }) {
+  const { t, locale } = useI18n()
+  const [importOpen, setImportOpen] = useState(false)
+  const [importHours, setImportHours] = useState("")
+  const [importMinutes, setImportMinutes] = useState("")
+  const [direction, setDirection] = useState<"add" | "subtract">("add")
+  const [importError, setImportError] = useState(false)
+  const unsignedMinutes = Number(importHours) * 60 + Number(importMinutes)
+  const validDuration =
+    [importHours, importMinutes].every((value) => /^\d*$/.test(value)) &&
+    Number.isSafeInteger(unsignedMinutes) &&
+    unsignedMinutes > 0
+  const adjustment = validDuration
+    ? direction === "add"
+      ? unsignedMinutes
+      : -unsignedMinutes
+    : 0
+
+  const clearImportForm = () => {
+    setDirection("add")
+    setImportHours("")
+    setImportMinutes("")
+    setImportError(false)
+  }
+
+  const handleImportSave = async () => {
+    if (!validDuration) {
+      setImportError(true)
+      hapticError()
+      return
+    }
+    hapticSuccess()
+    const now = new Date()
+    const today = todayDateString()
+    await addWorkEntry({
+      date: today,
+      startTime: now.toISOString(),
+      endTime: now.toISOString(),
+      duration: adjustment,
+      type: "import",
+      note: t("bank.importedNote"),
+    })
+    setImportOpen(false)
+    clearImportForm()
+  }
+
+  return (
+    <>
       {/* Import button */}
       <Button
         variant="outline"
@@ -393,37 +430,6 @@ export function BankView() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      {/* Delete imported flex confirm dialog */}
-      <Dialog
-        open={pendingDeleteId !== null}
-        onOpenChange={(open) => {
-          if (!open) setPendingDeleteId(null)
-        }}
-      >
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle>{t("bank.deleteImportTitle")}</DialogTitle>
-            <DialogDescription>{t("bank.deleteImportBody")}</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setPendingDeleteId(null)}>
-              {t("calendar.cancel")}
-            </Button>
-            <Button
-              variant="destructive"
-              onPointerDown={hapticTap}
-              onClick={() => {
-                void deleteWorkEntry(pendingDeleteId!)
-                hapticSuccess()
-                setPendingDeleteId(null)
-              }}
-            >
-              {t("calendar.delete")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </motion.div>
+    </>
   )
 }

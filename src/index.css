@@ -145,3 +145,57 @@
   }
 
 }
+
+@property --sky-from {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: #0f0a1e;
+}
+
+@property --sky-to {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: #1e1b4b;
+}
+
+.time-gradient {
+  background: linear-gradient(135deg, var(--sky-from), var(--sky-to));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .time-gradient {
+    transition: --sky-from 2s ease-in-out, --sky-to 2s ease-in-out;
+  }
+
+  .view-enter {
+    animation: view-enter 220ms ease-out backwards;
+  }
+
+  .timer-value[data-running="true"] {
+    animation: timer-pulse 1s ease-in-out infinite;
+  }
+}
+
+@keyframes view-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes timer-pulse {
+  50% {
+    transform: scale(1.01);
+  }
+}
+
+/* A cached module usually resolves before the next paint. */
+.loading-indicator {
+  animation: show-loading 150ms step-end;
+}
+
+@keyframes show-loading {
+  from {
+    opacity: 0;
+  }
+}

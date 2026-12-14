@@ -7,19 +7,20 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/drawer"
+import type { WorkEntry } from "@/db"
+import { Loading } from "@/components/shared/Loading"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { ClockInput } from "@/components/ui/clock-input"
 import { DayDetail, type EditResult } from "./DayDetail"
 import {
-  useAllEntries,
+  useFlexBeforeDate,
   useEntriesForDate,
   useSettings,
   addWorkEntry,
   updateWorkEntry,
 } from "@/db/hooks"
 import {
-  calculateFlexBeforeDate,
   getDailyFlexUsed,
   getDailyWorkedMinutes,
   getRemainingDayMinutes,
@@ -36,15 +37,29 @@ import { useToast } from "@/hooks/use-toast"
 import { formatLocaleDate } from "@/lib/date-locale"
 
 interface DayEntrySheetProps {
-  date: string | null
+  date: string
   onClose: () => void
 }
 
-export function DayEntrySheet({ date, onClose }: DayEntrySheetProps) {
+export default function DayEntrySheet(props: DayEntrySheetProps) {
+  const settings = useSettings()
+  const entries = useEntriesForDate(props.date)
+  const openingFlex = useFlexBeforeDate(props.date, settings)
+  if (!entries) return <Loading />
+  return <DayEditor {...props} entries={entries} openingFlex={openingFlex} />
+}
+
+function DayEditor({
+  date,
+  onClose,
+  entries,
+  openingFlex,
+}: DayEntrySheetProps & {
+  entries: WorkEntry[]
+  openingFlex: number | undefined
+}) {
   const { t, locale } = useI18n()
   const settings = useSettings()
-  const entries = useEntriesForDate(date ?? "")
-  const allEntries = useAllEntries()
   const [customStartTime, setCustomStartTime] = useState<string | null>(null)
   const [customEndTime, setCustomEndTime] = useState<string | null>(null)
   const [note, setNote] = useState("")
@@ -52,12 +67,9 @@ export function DayEntrySheet({ date, onClose }: DayEntrySheetProps) {
   const startTime = customStartTime ?? settings.defaultStartTime
   const endTime = customEndTime ?? settings.defaultEndTime
 
-  const isOpen = !!date
   const dateLabel = useMemo(
     () =>
-      date
-        ? formatLocaleDate(new Date(`${date}T00:00:00`), "cccc, d LLLL", locale)
-        : "",
+      formatLocaleDate(new Date(`${date}T00:00:00`), "cccc, d LLLL", locale),
     [date, locale]
   )
   const visibleEntries = useMemo(
@@ -73,9 +85,6 @@ export function DayEntrySheet({ date, onClose }: DayEntrySheetProps) {
   const importedThisDay = entries
     .filter((e) => e.type === "import")
     .reduce((sum, e) => sum + e.duration, 0)
-  const availableFlex = date
-    ? calculateFlexBeforeDate(allEntries, settings, date) + importedThisDay
-    : 0
   const spendableDuration = remaining
   const canUseFlex = spendableDuration > 0
   const canAutoFill = entries.length > 0 && remaining > 0
@@ -85,7 +94,6 @@ export function DayEntrySheet({ date, onClose }: DayEntrySheetProps) {
   }
 
   const handleAddManual = async () => {
-    if (!date) return
     const start = dateTimeToIso(date, startTime)
     const end = dateTimeToIso(date, endTime)
     const rawMinutes =
@@ -115,7 +123,6 @@ export function DayEntrySheet({ date, onClose }: DayEntrySheetProps) {
   }
 
   const handleUseFlex = async () => {
-    if (!date) return
     const start = dateTimeToIso(date, startTime)
     const end = dateTimeToIso(date, endTime)
     if (hasOverlap(start, end, entries)) {
@@ -144,7 +151,7 @@ export function DayEntrySheet({ date, onClose }: DayEntrySheetProps) {
   }
 
   const handleAutoFillFlex = async () => {
-    if (!date || remaining <= 0) return
+    if (remaining <= 0) return
     const duration = remaining
     const latestEndMs = entries.reduce((latest, entry) => {
       const ms = new Date(entry.endTime).getTime()
@@ -193,20 +200,13 @@ export function DayEntrySheet({ date, onClose }: DayEntrySheetProps) {
     return "ok"
   }
 
-  const handleDrawerOpenChange = (open: boolean) => {
-    if (open) {
-      setCustomStartTime(null)
-      setCustomEndTime(null)
-      return
-    }
-    setCustomStartTime(null)
-    setCustomEndTime(null)
-    setNote("")
-    onClose()
-  }
-
   return (
-    <Drawer open={isOpen} onOpenChange={handleDrawerOpenChange}>
+    <Drawer
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+    >
       <DrawerContent className="mx-auto flex h-[78svh] w-full max-w-md flex-col overflow-hidden">
         <DrawerHeader className="shrink-0">
           <DrawerTitle>{dateLabel}</DrawerTitle>
@@ -274,7 +274,10 @@ export function DayEntrySheet({ date, onClose }: DayEntrySheetProps) {
           <div className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
             <span>
               {t("calendar.availableFlex", {
-                value: formatDuration(availableFlex, locale),
+                value:
+                  openingFlex === undefined
+                    ? "…"
+                    : formatDuration(openingFlex + importedThisDay, locale),
               })}
             </span>
             <span className="text-muted-foreground/60">·</span>

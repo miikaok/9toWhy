@@ -1,11 +1,16 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react"
-import { motion } from "framer-motion"
+import { lazy, startTransition, useEffect, useRef, useState } from "react"
 import { useDrag } from "@use-gesture/react"
 import { Hand } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { AppShell } from "@/components/layout/AppShell"
 import { BottomNav, type TabId } from "@/components/layout/BottomNav"
+import { TimerRecovery } from "@/components/timer/TimerRecovery"
 import { TimerView } from "@/components/timer/TimerView"
+import { WhatsNewDialog, LAST_SEEN_KEY } from "@/components/WhatsNewDialog"
+import { parseChangelog, compareVersions } from "@/lib/changelog"
+import type { ChangelogEntry } from "@/lib/changelog"
+import { hapticTap } from "@/lib/haptics"
+import { useI18n } from "@/hooks/use-i18n"
 
 const CalendarView = lazy(() =>
   import("@/components/calendar/CalendarView").then((m) => ({
@@ -25,20 +30,13 @@ const SettingsView = lazy(() =>
     default: m.SettingsView,
   }))
 )
-import { ForgotToStopDialog } from "@/components/timer/ForgotToStopDialog"
-import { WhatsNewDialog, LAST_SEEN_KEY } from "@/components/WhatsNewDialog"
-import { parseChangelog, compareVersions } from "@/lib/changelog"
-import type { ChangelogEntry } from "@/lib/changelog"
-import { format } from "date-fns"
-import {
-  useSettings,
-  useTimerState,
-  useEntriesForDate,
-  saveTimerState,
-  initializeDefaults,
-} from "@/db/hooks"
-import { hapticTap, setHapticMode } from "@/lib/haptics"
-import { useI18n } from "@/hooks/use-i18n"
+const VIEWS = {
+  timer: TimerView,
+  calendar: CalendarView,
+  report: ReportView,
+  bank: BankView,
+  settings: SettingsView,
+}
 
 const TAB_ORDER: TabId[] = ["timer", "calendar", "report", "bank", "settings"]
 const ACTIVE_TAB_STORAGE_KEY = "9towhy.activeTab"
@@ -48,23 +46,66 @@ function clampTab(index: number) {
 }
 
 function isTabId(value: string | null): value is TabId {
-  return (
-    value === "timer" ||
-    value === "calendar" ||
-    value === "report" ||
-    value === "bank" ||
-    value === "settings"
-  )
+  return value !== null && Object.hasOwn(VIEWS, value)
 }
 
 export function App() {
-  const { t } = useI18n()
+  return (
+    <AppShell>
+      <Tabs />
+      <TimerRecovery />
+      <Onboarding />
+    </AppShell>
+  )
+}
+
+function Tabs() {
   const [activeTab, setActiveTab] = useState<TabId>(() => {
     if (typeof window === "undefined") return "timer"
     const stored = localStorage.getItem(ACTIVE_TAB_STORAGE_KEY)
     return isTabId(stored) ? stored : "timer"
   })
-  const [nowMs, setNowMs] = useState(0)
+  useEffect(() => {
+    localStorage.setItem(ACTIVE_TAB_STORAGE_KEY, activeTab)
+  }, [activeTab])
+
+  function switchTab(tab: TabId) {
+    hapticTap()
+    startTransition(() => setActiveTab(tab))
+  }
+
+  const activeTabIndex = TAB_ORDER.indexOf(activeTab)
+  const tabArea = useRef<HTMLDivElement>(null)
+  useDrag(
+    ({ last, movement: [mx], velocity: [vx], direction: [dx] }) => {
+      if (!last) return
+      const swipe = Math.abs(mx) > 60 || vx > 0.4
+      if (!swipe) return
+      const nextIndex = clampTab(activeTabIndex + (dx > 0 ? -1 : 1))
+      if (nextIndex !== activeTabIndex) {
+        switchTab(TAB_ORDER[nextIndex])
+      }
+    },
+    { target: tabArea, axis: "x", filterTaps: true }
+  )
+
+  const View = VIEWS[activeTab]
+
+  return (
+    <div
+      className="mx-auto flex h-full min-h-0 w-full max-w-md touch-pan-y flex-col overflow-hidden"
+      ref={tabArea}
+    >
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        <View />
+      </div>
+      <BottomNav activeTab={activeTab} onTabChange={switchTab} />
+    </div>
+  )
+}
+
+function Onboarding() {
+  const { t } = useI18n()
   const [showSwipeHint, setShowSwipeHint] = useState(() => {
     if (typeof window === "undefined") return false
     return localStorage.getItem("9towhy.swipeHintDismissed") !== "1"
@@ -72,19 +113,6 @@ export function App() {
   const [whatsNewEntry, setWhatsNewEntry] = useState<ChangelogEntry | null>(
     null
   )
-  const settings = useSettings()
-  const timerState = useTimerState()
-
-  // Resolve the date the active timer session started on (for auto-fill deficit calc)
-  const timerStartDate = timerState.startedAt
-    ? format(new Date(timerState.startedAt), "yyyy-MM-dd")
-    : ""
-  const startDateEntries = useEntriesForDate(timerStartDate)
-
-  useEffect(() => {
-    void initializeDefaults()
-  }, [])
-
   useEffect(() => {
     void fetch(`${import.meta.env.BASE_URL}CHANGELOG.md`)
       .then((r) => r.text())
@@ -100,108 +128,11 @@ export function App() {
       .catch(() => undefined)
   }, [])
 
-  useEffect(() => {
-    const interval = setInterval(() => setNowMs(Date.now()), 1000)
-    return () => clearInterval(interval)
-  }, [])
-
-  useEffect(() => {
-    setHapticMode(settings.hapticMode)
-  }, [settings.hapticMode])
-
-  useEffect(() => {
-    localStorage.setItem(ACTIVE_TAB_STORAGE_KEY, activeTab)
-  }, [activeTab])
-
-  const showForgotDialog = useMemo(() => {
-    if (!timerState.running || !timerState.startedAt) return false
-    const startedAt = new Date(timerState.startedAt).getTime()
-    let totalMs = timerState.accumulatedMs
-    if (timerState.pausedAt) {
-      totalMs += new Date(timerState.pausedAt).getTime() - startedAt
-    } else {
-      totalMs += nowMs - startedAt
-    }
-    const elapsedMinutes = totalMs / 60000
-    return elapsedMinutes > settings.maxWorkMinutes
-  }, [timerState, settings.maxWorkMinutes, nowMs])
-
-  // Bug 2 fix: freeze the timer the moment the forgot dialog becomes visible.
-  // The auto-pause effect in TimerView only fires when that tab is mounted, so
-  // on other tabs (or on app start with a stale overnight timer) pausedAt can
-  // be null while the dialog is open -- causing elapsed time to keep growing.
-  useEffect(() => {
-    if (!showForgotDialog) return
-    if (timerState.pausedAt) return
-    void saveTimerState({ pausedAt: new Date().toISOString() })
-  }, [showForgotDialog, timerState.pausedAt])
-
-  const activeTabIndex = TAB_ORDER.indexOf(activeTab)
-  const tabArea = useRef<HTMLDivElement>(null)
-  useDrag(
-    ({ last, movement: [mx], velocity: [vx], direction: [dx] }) => {
-      if (!last) return
-      const swipe = Math.abs(mx) > 60 || vx > 0.4
-      if (!swipe) return
-      const nextIndex = clampTab(activeTabIndex + (dx > 0 ? -1 : 1))
-      if (nextIndex !== activeTabIndex) {
-        hapticTap()
-        setActiveTab(TAB_ORDER[nextIndex])
-      }
-    },
-    { target: tabArea, axis: "x", filterTaps: true }
-  )
-
-  const content = useMemo(() => {
-    switch (activeTab) {
-      case "timer":
-        return <TimerView key="timer" />
-      case "calendar":
-        return <CalendarView key="calendar" />
-      case "report":
-        return <ReportView key="report" />
-      case "bank":
-        return <BankView key="bank" />
-      case "settings":
-        return <SettingsView key="settings" />
-      default:
-        return <TimerView key="timer" />
-    }
-  }, [activeTab])
-
   return (
-    <AppShell>
-      <div
-        className="mx-auto flex h-full min-h-0 w-full max-w-md touch-pan-y flex-col overflow-hidden"
-        ref={tabArea}
-      >
-        <div className="flex min-h-0 flex-1 overflow-hidden">
-          <Suspense fallback={null}>{content}</Suspense>
-        </div>
-        <BottomNav
-          activeTab={activeTab}
-          onTabChange={(tab) => {
-            hapticTap()
-            setActiveTab(tab)
-          }}
-        />
-      </div>
-      {showForgotDialog && timerState.pausedAt && (
-        <ForgotToStopDialog
-          timerState={timerState}
-          settings={settings}
-          startDateEntries={startDateEntries}
-          onResolved={() => undefined}
-        />
-      )}
+    <>
       {showSwipeHint && (
         <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+12px)] z-50 flex justify-center px-4">
-          <motion.div
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            className="pointer-events-auto w-full max-w-md rounded-xl border bg-card/90 p-3 shadow-md backdrop-blur-sm"
-          >
+          <div className="pointer-events-auto w-full max-w-md rounded-xl border bg-card/90 p-3 shadow-md backdrop-blur-sm motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-2">
             <div className="flex items-start gap-3">
               <div className="mt-0.5 rounded-md bg-muted p-2">
                 <Hand className="size-4 text-muted-foreground" />
@@ -224,7 +155,7 @@ export function App() {
                 </Button>
               </div>
             </div>
-          </motion.div>
+          </div>
         </div>
       )}
       {whatsNewEntry && (
@@ -233,7 +164,7 @@ export function App() {
           onClose={() => setWhatsNewEntry(null)}
         />
       )}
-    </AppShell>
+    </>
   )
 }
 

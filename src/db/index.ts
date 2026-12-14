@@ -67,4 +67,9 @@ db.version(1).stores({
   timerState: "id",
 })
 
+db.on("populate", (transaction) => {
+  void transaction.table("settings").add(DEFAULT_SETTINGS)
+  void transaction.table("timerState").add(DEFAULT_TIMER_STATE)
+})
+
 export { db }

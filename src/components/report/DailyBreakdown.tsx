@@ -1,3 +1,4 @@
+import { memo } from "react"
 import {
   getDailyFlexUsed,
   getRemainingDayMinutes,
@@ -29,7 +30,10 @@ function TypeDot({ type }: { type: string }) {
   return <span className={cn("inline-block size-1.5 rounded-full", color)} />
 }
 
-export function DailyBreakdown({ days, settings }: DailyBreakdownProps) {
+export const DailyBreakdown = memo(function DailyBreakdown({
+  days,
+  settings,
+}: DailyBreakdownProps) {
   const { t, locale } = useI18n()
 
   if (days.length === 0) {
@@ -154,4 +158,4 @@ export function DailyBreakdown({ days, settings }: DailyBreakdownProps) {
       </div>
     </ScrollArea>
   )
-}
+})

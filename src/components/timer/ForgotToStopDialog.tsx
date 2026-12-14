@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { format } from "date-fns"
+import { elapsedMs } from "@/lib/timer"
 import {
   Dialog,
   DialogContent,
@@ -9,9 +9,9 @@ import {
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { addWorkEntry, saveTimerState } from "@/db/hooks"
-import type { TimerState, Settings, WorkEntry } from "@/db"
-import { getWorkCompletionMinutes, getEffectiveDailyTarget } from "@/lib/flex"
+import { finishTimer } from "@/db/hooks"
+import type { TimerState, Settings } from "@/db"
+import { getEffectiveDailyTarget } from "@/lib/flex"
 import { formatDuration, roundDuration, msToMinutes } from "@/lib/time"
 import { hapticError, hapticSuccess, hapticTap } from "@/lib/haptics"
 import { useI18n } from "@/hooks/use-i18n"
@@ -20,16 +20,11 @@ import { formatLocaleDate } from "@/lib/date-locale"
 interface ForgotToStopDialogProps {
   timerState: TimerState
   settings: Settings
-  /** Entries already saved for the day the timer started (used for auto-fill deficit calc) */
-  startDateEntries: WorkEntry[]
-  onResolved: () => void
 }
 
-export function ForgotToStopDialog({
+export default function ForgotToStopDialog({
   timerState,
   settings,
-  startDateEntries,
-  onResolved,
 }: ForgotToStopDialogProps) {
   const { t, locale } = useI18n()
   const [showCustom, setShowCustom] = useState(false)
@@ -43,75 +38,25 @@ export function ForgotToStopDialog({
 
   if (!timerState.pausedAt) return null
 
-  const totalMs =
-    timerState.accumulatedMs +
-    (new Date(timerState.pausedAt).getTime() - startedAt.getTime())
-
-  const elapsedMinutes = msToMinutes(totalMs)
+  const elapsedMinutes = msToMinutes(
+    elapsedMs(timerState, Date.parse(timerState.pausedAt))
+  )
   const dailyTarget = getEffectiveDailyTarget(settings)
-  const startDate = format(startedAt, "yyyy-MM-dd")
 
   const saveEntry = async (duration: number) => {
     hapticSuccess()
-
-    if (duration > 0) {
-      // Derive the end time from the saved duration so the
-      // stored time range always matches the stored duration. Using wall-clock
-      // "now" was wrong -- it would show a 16-hour span for a 7.5-hour entry.
-      const endTime = new Date(
-        startedAt.getTime() + duration * 60000
-      ).toISOString()
-
-      await addWorkEntry({
-        date: startDate,
-        startTime: timerState.startedAt!,
-        endTime,
-        duration,
-        type: "timer",
-        note: t("forgot.autoRecoveredNote"),
-      })
-
-      // Bug 3 fix: honour autoFillFlexOnStop when recovering via this dialog.
-      // handleStop in TimerView would have done this, but it is bypassed here.
-      if (settings.autoFillFlexOnStop) {
-        const flexDuration = getWorkCompletionMinutes(
-          startDateEntries,
-          settings,
-          duration
-        )
-        if (flexDuration > 0) {
-          const flexStart = new Date(startedAt.getTime() + duration * 60000)
-          const flexEnd = new Date(flexStart.getTime() + flexDuration * 60000)
-          await addWorkEntry({
-            date: startDate,
-            startTime: flexStart.toISOString(),
-            endTime: flexEnd.toISOString(),
-            duration: flexDuration,
-            type: "flex",
-            note: t("timer.autoFilledFlexNote"),
-          })
-        }
-      }
-    }
-
-    await saveTimerState({
-      running: false,
-      startedAt: null,
-      pausedAt: null,
-      accumulatedMs: 0,
+    await finishTimer(timerState, settings, {
+      duration,
+      // Recovery uses the chosen duration, even if the timer ran overnight.
+      end: new Date(startedAt.getTime() + duration * 60_000),
+      note: t("forgot.autoRecoveredNote"),
+      flexNote: t("timer.autoFilledFlexNote"),
     })
-    onResolved()
   }
 
   const handleDiscard = async () => {
     hapticError()
-    await saveTimerState({
-      running: false,
-      startedAt: null,
-      pausedAt: null,
-      accumulatedMs: 0,
-    })
-    onResolved()
+    await finishTimer(timerState, settings, null)
   }
 
   const handleCustomSave = async () => {

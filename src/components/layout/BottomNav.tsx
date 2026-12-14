@@ -1,7 +1,6 @@
 import { Timer, Calendar, BarChart3, Wallet, Settings } from "lucide-react"
 import { TapFeedback } from "@/components/shared/TapFeedback"
 import { cn } from "@/lib/utils"
-import { motion } from "framer-motion"
 import { useI18n } from "@/hooks/use-i18n"
 
 export type TabId = "timer" | "calendar" | "report" | "bank" | "settings"
@@ -23,7 +22,17 @@ export function BottomNav({ activeTab, onTabChange }: BottomNavProps) {
   const { t } = useI18n()
   return (
     <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-border/70 bg-background pb-[env(safe-area-inset-bottom)]">
-      <div className="mx-auto flex max-w-md items-center justify-around">
+      <div className="relative mx-auto flex max-w-md items-center justify-around">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1.5 left-0 flex justify-center motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-[cubic-bezier(.2,.9,.3,1.1)]"
+          style={{
+            width: `${100 / TABS.length}%`,
+            transform: `translateX(${TABS.findIndex((tab) => tab.id === activeTab) * 100}%)`,
+          }}
+        >
+          <div className="h-7 w-12 rounded-full bg-primary/10" />
+        </div>
         {TABS.map((tab) => {
           const isActive = activeTab === tab.id
           const Icon = tab.icon
@@ -36,13 +45,6 @@ export function BottomNav({ activeTab, onTabChange }: BottomNavProps) {
                 isActive ? "text-primary" : "text-muted-foreground"
               )}
             >
-              {isActive && (
-                <motion.div
-                  layoutId="activeTab"
-                  className="absolute top-1.5 h-7 w-12 rounded-full bg-primary/10"
-                  transition={{ type: "spring", stiffness: 500, damping: 35 }}
-                />
-              )}
               <Icon className="relative size-5" strokeWidth={1.75} />
               <span className="text-[10px] font-medium">
                 {t(`tabs.${tab.id}`)}

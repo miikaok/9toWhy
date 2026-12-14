@@ -1,6 +1,6 @@
+import { memo } from "react"
 import { Clock, TrendingUp, CalendarDays, Target } from "lucide-react"
 import { DurationDisplay } from "@/components/shared/DurationDisplay"
-import { motion } from "framer-motion"
 import { useI18n } from "@/hooks/use-i18n"
 import { cn } from "@/lib/utils"
 
@@ -22,22 +22,20 @@ interface StatCardProps {
 
 function StatCard({ label, icon, children, accent, delay = 0 }: StatCardProps) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay }}
-      className="flex flex-col gap-2 rounded-xl bg-card/75 px-4 py-3 ring-1 ring-foreground/8 backdrop-blur-sm"
+    <div
+      style={{ animationDelay: `${delay}s` }}
+      className="view-enter flex flex-col gap-2 rounded-xl bg-card/75 px-4 py-3 ring-1 ring-foreground/8 backdrop-blur-sm"
     >
       <div className="flex items-center gap-1.5">
         <span className={cn("text-muted-foreground", accent)}>{icon}</span>
         <span className="text-xs text-muted-foreground">{label}</span>
       </div>
       <div className="text-sm font-semibold">{children}</div>
-    </motion.div>
+    </div>
   )
 }
 
-export function MonthSummary({
+export const MonthSummary = memo(function MonthSummary({
   totalMinutes,
   averageMinutes,
   daysWorked,
@@ -91,18 +89,16 @@ export function MonthSummary({
           </span>
           {/* Progress bar */}
           <span className="block h-1 w-full overflow-hidden rounded-full bg-muted">
-            <motion.span
+            <span
               className={cn(
-                "block h-full rounded-full",
+                "block h-full rounded-full motion-safe:transition-[width] motion-safe:duration-500 motion-safe:ease-out",
                 weeklyOver ? "bg-emerald-500" : "bg-primary/70"
               )}
-              initial={{ width: 0 }}
-              animate={{ width: `${weeklyPct * 100}%` }}
-              transition={{ delay: 0.3, duration: 0.5, ease: "easeOut" }}
+              style={{ width: `${weeklyPct * 100}%` }}
             />
           </span>
         </span>
       </StatCard>
     </div>
   )
-}
+})

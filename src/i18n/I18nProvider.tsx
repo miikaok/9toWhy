@@ -1,17 +1,46 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useContext, useEffect, useMemo, type ReactNode } from "react"
+import {
+  createContext,
+  use,
+  useDeferredValue,
+  useContext,
+  useEffect,
+  useMemo,
+  type ReactNode,
+} from "react"
 import en from "@/i18n/locales/en.json"
-import fi from "@/i18n/locales/fi.json"
-import sv from "@/i18n/locales/sv.json"
-import pl from "@/i18n/locales/pl.json"
-import es from "@/i18n/locales/es.json"
 import type { AppLocale } from "@/i18n/types"
 
 type Primitive = string | number
 type InterpolationMap = Record<string, Primitive>
 type MessageTree = Record<string, unknown>
 
-const dictionaries: Record<AppLocale, MessageTree> = { en, fi, sv, pl, es }
+const loaders = {
+  fi: () => import("./locales/fi.json"),
+  sv: () => import("./locales/sv.json"),
+  pl: () => import("./locales/pl.json"),
+  es: () => import("./locales/es.json"),
+} satisfies Record<
+  Exclude<AppLocale, "en">,
+  () => Promise<{ default: MessageTree }>
+>
+
+// React retries a suspended render. Reuse its original import promise.
+const dictionaries = new Map<AppLocale, Promise<MessageTree>>()
+
+function loadDictionary(locale: Exclude<AppLocale, "en">) {
+  let dictionary = dictionaries.get(locale)
+  if (!dictionary) {
+    dictionary = loaders[locale]()
+      .then((module) => module.default)
+      .catch((error) => {
+        console.warn("Unable to load translations", locale, error)
+        return en
+      })
+    dictionaries.set(locale, dictionary)
+  }
+  return dictionary
+}
 
 interface I18nContextValue {
   locale: AppLocale
@@ -37,26 +66,28 @@ function interpolate(template: string, vars?: InterpolationMap): string {
 
 export function I18nProvider({
   children,
-  locale,
+  locale: requestedLocale,
 }: {
   children: ReactNode
   locale: AppLocale
 }) {
-  const dictionary = dictionaries[locale] ?? dictionaries.en
+  const locale = useDeferredValue(requestedLocale)
+  const dictionary =
+    locale === "en" || !Object.hasOwn(loaders, locale)
+      ? en
+      : use(loadDictionary(locale))
 
   const value = useMemo<I18nContextValue>(
     () => ({
       locale,
       t: (key, vars) => {
         const localValue = getByPath(dictionary, key)
-        const fallbackValue = getByPath(dictionaries.en, key)
-        const raw =
-          typeof localValue === "string"
-            ? localValue
-            : typeof fallbackValue === "string"
-              ? fallbackValue
-              : key
-        return interpolate(raw, vars)
+        const fallbackValue =
+          typeof localValue === "string" ? localValue : getByPath(en, key)
+        return interpolate(
+          typeof fallbackValue === "string" ? fallbackValue : key,
+          vars
+        )
       },
     }),
     [locale, dictionary]

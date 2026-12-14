@@ -1,4 +1,3 @@
-import { motion } from "framer-motion"
 import { formatTimer } from "@/lib/time"
 
 interface TimerDisplayProps {
@@ -34,38 +33,28 @@ export function TimerDisplay({
           strokeWidth="5"
           className="text-primary/15"
         />
-        <motion.circle
+        <circle
           cx="140"
           cy="140"
           r="120"
           fill="none"
           strokeWidth="5"
           strokeLinecap="round"
-          className={overTarget ? "text-destructive" : "text-primary"}
-          style={{
-            strokeDasharray: circumference,
-          }}
-          animate={{
-            strokeDashoffset,
-            stroke: overTarget ? "var(--destructive)" : "var(--primary)",
-          }}
-          transition={{ duration: 0.5, ease: "easeOut" }}
+          className="motion-safe:transition-[stroke-dashoffset,stroke] motion-safe:duration-500 motion-safe:ease-out"
+          stroke={overTarget ? "var(--destructive)" : "var(--primary)"}
+          strokeDasharray={circumference}
+          strokeDashoffset={strokeDashoffset}
         />
       </svg>
       <div className="absolute flex flex-col items-center gap-1">
-        <motion.span
-          className="text-4xl font-semibold tracking-[-0.045em] tabular-nums"
-          animate={{ scale: isRunning ? [1, 1.01, 1] : 1 }}
-          transition={{ duration: 1, repeat: isRunning ? Infinity : 0 }}
+        <span
+          data-running={isRunning}
+          className="timer-value text-4xl font-semibold tracking-[-0.045em] tabular-nums"
         >
           {formatTimer(elapsedMs)}
-        </motion.span>
+        </span>
         {isRunning && (
-          <motion.div
-            className="size-2 rounded-full bg-primary"
-            animate={{ opacity: [1, 0.3, 1] }}
-            transition={{ duration: 1.5, repeat: Infinity }}
-          />
+          <div className="size-2 rounded-full bg-primary motion-safe:animate-pulse motion-safe:[animation-duration:1.5s]" />
         )}
       </div>
     </div>

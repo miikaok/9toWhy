@@ -1,61 +1,58 @@
-import { useMemo } from "react"
+import { createContext, useContext } from "react"
+import { format } from "date-fns"
 import { useLiveQuery } from "dexie-react-hooks"
 import { db, DEFAULT_SETTINGS, DEFAULT_TIMER_STATE } from "./index"
 import type { Settings, TimerState, WorkEntry } from "./index"
+import { calculateTotalFlex, getWorkCompletionMinutes } from "@/lib/flex"
+import { timerDeadline } from "@/lib/timer"
 
-export function useSettings(): Settings {
-  const settings = useLiveQuery(() => db.settings.get("default"))
-  return useMemo(
-    () => (settings ? { ...DEFAULT_SETTINGS, ...settings } : DEFAULT_SETTINGS),
-    [settings]
-  )
+export const SettingsContext = createContext<Settings>(DEFAULT_SETTINGS)
+export const TimerContext = createContext<TimerState>(DEFAULT_TIMER_STATE)
+
+export function useSettings() {
+  return useContext(SettingsContext)
 }
 
-export function useTimerState(): TimerState {
-  const state = useLiveQuery(() => db.timerState.get("active"))
-  return state ?? DEFAULT_TIMER_STATE
+export function useTimerState() {
+  return useContext(TimerContext)
 }
 
-export function useEntriesForDate(date: string): WorkEntry[] {
-  const entries = useLiveQuery(
-    () => db.workEntries.where("date").equals(date).toArray(),
-    [date]
-  )
-  return entries ?? []
+function entriesForDate(date: string) {
+  return db.workEntries.where("date").equals(date).toArray()
 }
 
-export function useEntriesForMonth(year: number, month: number): WorkEntry[] {
-  const startDate = `${year}-${String(month).padStart(2, "0")}-01`
-  const endDate = `${year}-${String(month).padStart(2, "0")}-31`
-  const entries = useLiveQuery(
-    () =>
-      db.workEntries
+export function useEntriesForDate(date: string) {
+  return useEntriesInRange(date, date)
+}
+
+export function useFlexBeforeDate(date: string, settings: Settings) {
+  return useLiveQuery(async () => {
+    const earlier = await db.workEntries.where("date").below(date).toArray()
+    return calculateTotalFlex(earlier, settings)
+  }, [date, settings])
+}
+
+export function useEntriesInRange(startDate: string, endDate: string) {
+  // Dexie retains the last result while a changed query is pending. Never
+  // show yesterday's entries or export last month's rows under a new date.
+  const result = useLiveQuery(
+    async () => ({
+      startDate,
+      endDate,
+      entries: await db.workEntries
         .where("date")
         .between(startDate, endDate, true, true)
         .toArray(),
-    [year, month]
-  )
-  return entries ?? []
-}
-
-export function useEntriesInRange(
-  startDate: string,
-  endDate: string
-): WorkEntry[] {
-  const entries = useLiveQuery(
-    () =>
-      db.workEntries
-        .where("date")
-        .between(startDate, endDate, true, true)
-        .toArray(),
+    }),
     [startDate, endDate]
   )
-  return entries ?? []
+  if (result?.startDate !== startDate || result.endDate !== endDate)
+    return undefined
+  return result.entries
 }
 
-export function useAllEntries(): WorkEntry[] {
-  const entries = useLiveQuery(() => db.workEntries.toArray())
-  return entries ?? []
+export function useAllEntries() {
+  return useLiveQuery(() => db.workEntries.toArray())
 }
 
 export async function saveSettings(settings: Partial<Settings>) {
@@ -71,8 +68,67 @@ export async function saveSettings(settings: Partial<Settings>) {
 }
 
 export async function saveTimerState(state: Partial<TimerState>) {
-  const current = (await db.timerState.get("active")) ?? DEFAULT_TIMER_STATE
-  await db.timerState.put({ ...current, ...state, id: "active" })
+  await db.transaction("rw", db.timerState, async () => {
+    const current = (await db.timerState.get("active")) ?? DEFAULT_TIMER_STATE
+    await db.timerState.put({ ...current, ...state, id: "active" })
+  })
+}
+
+interface TimerCompletion {
+  duration: number
+  end: Date
+  note: string
+  flexNote: string
+}
+
+// Publish work, optional flex and the timer reset together. A second stop
+// from another tab must not add another entry or clear a newer session.
+export async function finishTimer(
+  timer: TimerState,
+  settings: Settings,
+  completion: TimerCompletion | null
+) {
+  await db.transaction("rw", db.timerState, db.workEntries, async () => {
+    const current = await db.timerState.get("active")
+    if (
+      !current?.running ||
+      !current.startedAt ||
+      current.startedAt !== timer.startedAt ||
+      current.pausedAt !== timer.pausedAt
+    )
+      return
+
+    if (completion && completion.duration > 0) {
+      const { duration, end, note, flexNote } = completion
+      const date = format(new Date(current.startedAt), "yyyy-MM-dd")
+      const flex = settings.autoFillFlexOnStop
+        ? getWorkCompletionMinutes(
+            await entriesForDate(date),
+            settings,
+            duration
+          )
+        : 0
+      await addWorkEntry({
+        date,
+        startTime: current.startedAt,
+        endTime: end.toISOString(),
+        duration,
+        type: "timer",
+        note,
+      })
+      if (flex > 0) {
+        await addWorkEntry({
+          date,
+          startTime: end.toISOString(),
+          endTime: new Date(end.getTime() + flex * 60_000).toISOString(),
+          duration: flex,
+          type: "flex",
+          note: flexNote,
+        })
+      }
+    }
+    await db.timerState.put(DEFAULT_TIMER_STATE)
+  })
 }
 
 export async function addWorkEntry(entry: Omit<WorkEntry, "id">) {
@@ -87,13 +143,21 @@ export async function deleteWorkEntry(id: number) {
   return db.workEntries.delete(id)
 }
 
-export async function initializeDefaults() {
-  const settings = await db.settings.get("default")
-  if (!settings) {
-    await db.settings.put(DEFAULT_SETTINGS)
-  }
-  const timer = await db.timerState.get("active")
-  if (!timer) {
-    await db.timerState.put(DEFAULT_TIMER_STATE)
-  }
+// A deadline can fire after another tab has stopped the timer or raised the limit.
+export async function pauseOverdueTimer() {
+  await db.transaction("rw", db.timerState, db.settings, async () => {
+    const timer = await db.timerState.get("active")
+    if (!timer) return
+    const settings = await db.settings.get("default")
+    const deadline = timerDeadline(
+      timer,
+      settings?.maxWorkMinutes ?? DEFAULT_SETTINGS.maxWorkMinutes
+    )
+    const now = Date.now()
+    if (deadline !== null && now >= deadline) {
+      await db.timerState.update("active", {
+        pausedAt: new Date(now).toISOString(),
+      })
+    }
+  })
 }
